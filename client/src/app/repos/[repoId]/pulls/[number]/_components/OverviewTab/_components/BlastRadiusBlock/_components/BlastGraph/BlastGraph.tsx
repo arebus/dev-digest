@@ -7,8 +7,8 @@ import { useTranslations } from "next-intl";
 import type { BlastRadius } from "@devdigest/shared";
 import { githubBlobUrl } from "@/lib/github-urls";
 import { GRAPH_COLORS, GRAPH_KINDS, GRAPH_LAYOUT } from "../../constants";
-import { buildBlastGraph, type GraphNode } from "../../helpers";
-import { s, dotFor, nodeFor } from "./styles";
+import { buildBlastGraph, connectedPath, edgeKey, type GraphNode } from "../../helpers";
+import { s, dotFor, edgeFor, groupFor, nodeFor } from "./styles";
 
 interface BlastGraphProps {
   blast: BlastRadius;
@@ -18,9 +18,27 @@ interface BlastGraphProps {
 
 export function BlastGraph({ blast, repoFullName, headSha }: BlastGraphProps) {
   const t = useTranslations("blast");
+  const [activeId, setActiveId] = React.useState<string | null>(null);
   if (blast.downstream.length === 0) return <span style={s.empty}>{t("graph.empty")}</span>;
 
   const { nodes, edges, height } = buildBlastGraph(blast);
+  // A refetch can drop the hovered node; then nothing is highlighted.
+  const path = nodes.some((node) => node.id === activeId)
+    ? connectedPath(edges, activeId!)
+    : null;
+  // Highlighted edges are drawn last, so they sit above the dimmed ones.
+  const drawnEdges = path
+    ? [...edges].sort(
+        (a, b) => Number(path.edges.has(edgeKey(a))) - Number(path.edges.has(edgeKey(b))),
+      )
+    : edges;
+
+  const hover = (id: string) => ({
+    onMouseEnter: () => setActiveId(id),
+    onMouseLeave: () => setActiveId(null),
+    onFocus: () => setActiveId(id),
+    onBlur: () => setActiveId(null),
+  });
 
   return (
     <div style={s.root}>
@@ -31,13 +49,19 @@ export function BlastGraph({ blast, repoFullName, headSha }: BlastGraphProps) {
           viewBox={`0 0 ${GRAPH_LAYOUT.width} ${height}`}
           style={s.svg}
         >
-          {edges.map((edge) => (
-            <path key={`${edge.from}>${edge.to}`} d={edge.path} style={s.edge} />
-          ))}
-          {nodes.map((node) =>
-            node.caller && repoFullName ? (
+          {drawnEdges.map((edge) => {
+            const active = path?.edges.has(edgeKey(edge));
+            return (
+              <path key={edgeKey(edge)} d={edge.path} data-active={active} style={edgeFor(active)} />
+            );
+          })}
+          {nodes.map((node) => {
+            const active = path?.nodes.has(node.id);
+            const shared = { ...hover(node.id), "data-active": active, style: groupFor(active) };
+            return node.caller && repoFullName ? (
               <a
                 key={node.id}
+                {...shared}
                 href={githubBlobUrl(repoFullName, headSha, node.caller.file, node.caller.line)}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -45,11 +69,11 @@ export function BlastGraph({ blast, repoFullName, headSha }: BlastGraphProps) {
                 <NodeShape node={node} />
               </a>
             ) : (
-              <g key={node.id}>
+              <g key={node.id} {...shared}>
                 <NodeShape node={node} />
               </g>
-            ),
-          )}
+            );
+          })}
         </svg>
       </div>
       <ul style={s.legend}>

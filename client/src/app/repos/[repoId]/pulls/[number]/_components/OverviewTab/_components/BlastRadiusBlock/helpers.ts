@@ -12,6 +12,15 @@ export function blastStats(blast: BlastRadius): Record<(typeof STAT_KEYS)[number
   };
 }
 
+/** Display name per changed symbol: functions and methods read as `name()`. */
+export function symbolLabels(blast: BlastRadius): Map<string, string> {
+  return new Map(
+    blast.changed_symbols
+      .filter((s) => s.kind === "function" || s.kind === "method")
+      .map((s) => [s.name, `${s.name}()`]),
+  );
+}
+
 export type GraphNodeKind = (typeof GRAPH_KINDS)[number];
 
 export interface GraphNode {
@@ -40,6 +49,37 @@ type Draft = Pick<GraphNode, "id" | "kind" | "title" | "caller"> & { text: strin
 const truncate = (text: string, maxChars: number) =>
   text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
 
+export const edgeKey = ({ from, to }: Pick<GraphEdge, "from" | "to">) => `${from}>${to}`;
+
+/**
+ * Everything upstream and downstream of a node. Each walk keeps one direction,
+ * so a symbol sharing a caller with the hovered symbol stays out of its path.
+ */
+export function connectedPath(
+  edges: GraphEdge[],
+  nodeId: string,
+): { nodes: Set<string>; edges: Set<string> } {
+  const nodes = new Set([nodeId]);
+  const onPath = new Set<string>();
+  for (const [near, far] of [
+    ["from", "to"],
+    ["to", "from"],
+  ] as const) {
+    const queue = [nodeId];
+    for (const id of queue) {
+      for (const edge of edges) {
+        if (edge[near] !== id) continue;
+        onPath.add(edgeKey(edge));
+        if (!nodes.has(edge[far])) {
+          nodes.add(edge[far]);
+          queue.push(edge[far]);
+        }
+      }
+    }
+  }
+  return { nodes, edges: onPath };
+}
+
 /**
  * Three columns: changed symbol, callers, endpoints and crons. A caller is one
  * node per file and name (its first occurrence gives the line), an endpoint or
@@ -63,12 +103,15 @@ export function buildBlastGraph(blast: BlastRadius): {
   };
   const link = (from: string, to: string) => links.set(JSON.stringify([from, to]), { from, to });
 
+  const labels = symbolLabels(blast);
+
   for (const { symbol, callers } of blast.downstream) {
+    const label = labels.get(symbol) ?? symbol;
     const symbolId = add("symbol", {
       id: `symbol:${symbol}`,
       kind: "symbol",
-      text: symbol,
-      title: symbol,
+      text: label,
+      title: label,
     });
     for (const caller of callers) {
       const callerId = add("caller", {

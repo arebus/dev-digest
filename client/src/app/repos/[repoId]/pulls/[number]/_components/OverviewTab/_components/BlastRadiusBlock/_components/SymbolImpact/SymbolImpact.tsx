@@ -11,11 +11,13 @@ import { s } from "./styles";
 
 interface SymbolImpactProps {
   impact: DownstreamImpact;
+  /** Symbol name as shown, e.g. `rateLimit()`. */
+  label: string;
   repoFullName: string | null;
   headSha: string;
 }
 
-export function SymbolImpact({ impact, repoFullName, headSha }: SymbolImpactProps) {
+export function SymbolImpact({ impact, label, repoFullName, headSha }: SymbolImpactProps) {
   const t = useTranslations("blast");
   const [open, setOpen] = React.useState(false);
   const Chevron = open ? Icon.ChevronDown : Icon.ChevronRight;
@@ -28,8 +30,9 @@ export function SymbolImpact({ impact, repoFullName, headSha }: SymbolImpactProp
     <li style={s.item}>
       <button type="button" style={s.toggle} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Chevron size={14} />
+        <Icon.Code size={14} style={s.symbolIcon} />
         <span className="mono" style={s.symbol}>
-          {impact.symbol}
+          {label}
         </span>
         <span style={s.count}>{t("callerCount", { count: impact.callers.length })}</span>
       </button>
@@ -39,23 +42,27 @@ export function SymbolImpact({ impact, repoFullName, headSha }: SymbolImpactProp
           {impact.callers.map((caller) => {
             const location = `${caller.file}:${caller.line}`;
             return (
-              <li key={`${location}:${caller.name}`}>
-                <span className="mono" style={s.callerName}>
-                  {caller.name}
+              <li key={`${location}:${caller.name}`} style={s.caller}>
+                <span aria-hidden style={s.branch} />
+                <Icon.CornerDownRight size={13} style={s.callerIcon} />
+                <span>
+                  <span className="mono" style={s.callerName}>
+                    {caller.name}
+                  </span>
+                  {repoFullName ? (
+                    <a
+                      className="mono"
+                      style={s.link}
+                      href={githubBlobUrl(repoFullName, headSha, caller.file, caller.line)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {location}
+                    </a>
+                  ) : (
+                    <span className="mono">{location}</span>
+                  )}
                 </span>
-                {repoFullName ? (
-                  <a
-                    className="mono"
-                    style={s.link}
-                    href={githubBlobUrl(repoFullName, headSha, caller.file, caller.line)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {location}
-                  </a>
-                ) : (
-                  <span className="mono">{location}</span>
-                )}
               </li>
             );
           })}

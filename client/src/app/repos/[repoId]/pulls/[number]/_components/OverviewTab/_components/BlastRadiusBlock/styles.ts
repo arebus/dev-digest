@@ -20,18 +20,15 @@ export const s = {
   stats: {
     display: "flex",
     flexWrap: "wrap",
-    gap: 28,
+    gap: 20,
     margin: 0,
+    padding: 0,
+    listStyle: "none",
+    fontSize: 13,
+    color: "var(--text-muted)",
   } satisfies CSSProperties,
-  // Value above label, while the DOM keeps the <dt>/<dd> order.
-  stat: { display: "flex", flexDirection: "column-reverse" } satisfies CSSProperties,
-  statValue: {
-    margin: 0,
-    fontSize: 22,
-    fontWeight: 700,
-    color: "var(--text-primary)",
-  } satisfies CSSProperties,
-  statLabel: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  stat: { display: "flex", alignItems: "center", gap: 5 } satisfies CSSProperties,
+  statValue: { fontWeight: 700, color: "var(--text-primary)" } satisfies CSSProperties,
   muted: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
   error: {
     display: "flex",

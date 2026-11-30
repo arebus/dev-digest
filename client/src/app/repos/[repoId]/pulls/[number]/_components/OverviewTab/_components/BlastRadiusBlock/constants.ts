@@ -25,8 +25,15 @@ export const GRAPH_COLORS = {
 
 export const GRAPH_KINDS = ["symbol", "caller", "endpoint", "cron"] as const;
 
-/** Order of the stat row; each key has a `blast.stat.*` label. */
+/** Order of the stat row; each key has a `blast.stat.*` label and an icon. */
 export const STAT_KEYS = ["symbols", "callers", "endpoints", "crons"] as const;
+
+export const STAT_ICONS = {
+  symbols: "Code",
+  callers: "CornerDownRight",
+  endpoints: "Globe",
+  crons: "Clock",
+} as const;
 
 /** Chip look per impact kind: endpoints are blue, cron jobs amber. */
 export const IMPACT_CHIPS = {

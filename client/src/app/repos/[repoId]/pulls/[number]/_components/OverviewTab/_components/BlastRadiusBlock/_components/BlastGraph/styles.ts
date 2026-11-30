@@ -12,7 +12,6 @@ export const s = {
     maxWidth: GRAPH_LAYOUT.width,
     margin: "0 auto",
   } satisfies CSSProperties,
-  edge: { fill: "none", stroke: "var(--border)", strokeWidth: 1.5 } satisfies CSSProperties,
   label: { fontSize: 12, fill: "var(--text-primary)" } satisfies CSSProperties,
   legend: {
     display: "flex",
@@ -27,6 +26,23 @@ export const s = {
   legendItem: { display: "flex", alignItems: "center", gap: 6 } satisfies CSSProperties,
   empty: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
 } as const;
+
+const FADE = "opacity 120ms, stroke 120ms";
+
+/** `active` is undefined while nothing is hovered. */
+export function edgeFor(active: boolean | undefined): CSSProperties {
+  return {
+    fill: "none",
+    stroke: active ? "var(--accent)" : "var(--border-strong)",
+    strokeWidth: active ? 2.5 : 1.5,
+    opacity: active === false ? 0.2 : 1,
+    transition: FADE,
+  };
+}
+
+export function groupFor(active: boolean | undefined): CSSProperties {
+  return { opacity: active === false ? 0.35 : 1, transition: FADE };
+}
 
 export function nodeFor(stroke: string): CSSProperties {
   return { fill: "var(--bg-surface)", stroke };

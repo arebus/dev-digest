@@ -69,8 +69,6 @@ function renderBlock(repoFullName: string | null = "acme/api") {
   );
 }
 
-const stat = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
-
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -84,8 +82,14 @@ describe("BlastRadiusBlock", () => {
 
     const toggle = await screen.findByRole("button", { name: /toDto/ });
     expect(calls).toEqual(["GET /pulls/pr1/blast"]);
-    expect(["symbols", "callers", "endpoints", "cron/jobs"].map(stat)).toEqual(["2", "1", "1", "1"]);
-    expect(screen.getByText("1 caller")).toBeDefined();
+    expect(screen.getAllByRole("listitem").slice(0, 4).map((li) => li.textContent)).toEqual([
+      "2 symbols",
+      "1 caller",
+      "1 endpoint",
+      "1 cron",
+    ]);
+    expect(toggle.textContent).toContain("toDto()");
+    expect(toggle.textContent).toContain("1 caller");
     // Collapsed by default, with the chips still visible.
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("link")).toBeNull();
@@ -128,8 +132,8 @@ describe("BlastRadiusBlock", () => {
     const svg = screen.getByRole("img", { name: "Blast radius graph" });
     expect(svg.getAttribute("viewBox")).toBe("0 0 900 88");
     expect(screen.queryByRole("button", { name: /toDto/ })).toBeNull();
-    for (const label of ["changed symbol", "callers", "endpoints affected", "crons affected"]) {
-      expect(screen.getByRole("list").textContent).toContain(label);
+    for (const label of ["changed symbol", "endpoints affected", "crons affected"]) {
+      expect(screen.getByText(label)).toBeDefined();
     }
     const link = screen.getByRole("link", { name: /list/ });
     expect(link.getAttribute("href")).toBe(
@@ -142,6 +146,34 @@ describe("BlastRadiusBlock", () => {
 
     expect(screen.queryByRole("img", { name: "Blast radius graph" })).toBeNull();
     expect(screen.getByRole("button", { name: /toDto/ })).toBeDefined();
+  });
+
+  it("highlights the path of the hovered node until the mouse leaves", async () => {
+    stubFetch({
+      ...BLAST,
+      downstream: [
+        ...BLAST.downstream,
+        {
+          symbol: "other",
+          callers: [{ name: "job", file: "src/job.ts", line: 3 }],
+          endpoints_affected: [],
+          crons_affected: [],
+        },
+      ],
+    });
+    renderBlock();
+    fireEvent.click(await screen.findByRole("button", { name: "Graph" }));
+    const active = (label: string) =>
+      screen.getByText(label, { selector: "text" }).parentElement!.getAttribute("data-active");
+    const labels = ["toDto()", "list", "GET /things", "other", "job"];
+
+    fireEvent.mouseEnter(screen.getByText("GET /things", { selector: "text" }).parentElement!);
+
+    expect(labels.map(active)).toEqual(["true", "true", "true", "false", "false"]);
+
+    fireEvent.mouseLeave(screen.getByText("GET /things", { selector: "text" }).parentElement!);
+
+    expect(labels.map(active)).toEqual([null, null, null, null, null]);
   });
 
   it("draws plain caller nodes while the repo name is unknown", async () => {

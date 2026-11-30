@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { BlastRadius } from "@devdigest/shared";
 import { GRAPH_LAYOUT } from "./constants";
-import { blastStats, buildBlastGraph } from "./helpers";
+import { blastStats, buildBlastGraph, connectedPath } from "./helpers";
 
 const impact = (symbol: string, endpoints: string[], crons: string[], callers: number) => ({
   symbol,
@@ -108,5 +108,30 @@ describe("buildBlastGraph", () => {
     const [symbol] = result.nodes;
     expect(symbol!.y + GRAPH_LAYOUT.nodeHeight / 2).toBe(result.height / 2);
     expect(pairs(result)).toEqual(["a > x (x.ts:1)", "a > y (y.ts:2)"]);
+  });
+});
+
+describe("connectedPath", () => {
+  const edges = [
+    ["symbol:a", "caller:shared"],
+    ["symbol:b", "caller:shared"],
+    ["symbol:b", "caller:own"],
+    ["caller:shared", "endpoint:x"],
+  ].map(([from, to]) => ({ from: from!, to: to!, path: "" }));
+  const nodesOf = (id: string) => [...connectedPath(edges, id).nodes].sort();
+
+  it("follows one direction from a symbol, past a caller shared with another", () => {
+    expect(nodesOf("symbol:a")).toEqual(["caller:shared", "endpoint:x", "symbol:a"]);
+    expect([...connectedPath(edges, "symbol:a").edges]).toEqual([
+      "symbol:a>caller:shared",
+      "caller:shared>endpoint:x",
+    ]);
+  });
+
+  it("reaches both sides of a caller and walks back from an endpoint", () => {
+    const all = ["caller:shared", "endpoint:x", "symbol:a", "symbol:b"];
+    expect(nodesOf("caller:shared")).toEqual(all);
+    expect(nodesOf("endpoint:x")).toEqual(all);
+    expect(connectedPath(edges, "endpoint:x").edges.has("symbol:b>caller:own")).toBe(false);
   });
 });
