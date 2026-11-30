@@ -95,7 +95,15 @@ export const getBlastRadiusOutput = z.object({
   downstream: z.array(
     z.object({
       symbol: z.string(),
-      callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() })),
+      callers: z.array(
+        z.object({
+          name: z.string(),
+          file: z.string(),
+          line: z.number().int(),
+          endpoints: z.array(z.string()).optional(),
+          crons: z.array(z.string()).optional(),
+        }),
+      ),
       endpoints_affected: z.array(z.string()),
       crons_affected: z.array(z.string()),
     }),

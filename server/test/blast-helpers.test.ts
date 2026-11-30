@@ -49,7 +49,7 @@ describe('toBlastRadius', () => {
         caller('a', 'src/y.ts', 9, 2, 'runY'),
       ],
       factsByFile: {
-        'src/x.ts': { endpoints: ['GET /x', 'GET /a'], crons: [] },
+        'src/x.ts': { endpoints: ['GET /x', 'GET /a', 'GET /x'], crons: [] },
         'src/y.ts': { endpoints: ['GET /a'], crons: ['nightly'] },
       },
     });
@@ -60,15 +60,15 @@ describe('toBlastRadius', () => {
       {
         symbol: 'a',
         callers: [
-          { name: 'runY', file: 'src/y.ts', line: 9 },
-          { name: 'listX', file: 'src/x.ts', line: 3 },
+          { name: 'runY', file: 'src/y.ts', line: 9, endpoints: ['GET /a'], crons: ['nightly'] },
+          { name: 'listX', file: 'src/x.ts', line: 3, endpoints: ['GET /a', 'GET /x'], crons: [] },
         ],
         endpoints_affected: ['GET /a', 'GET /x'],
         crons_affected: ['nightly'],
       },
       {
         symbol: 'b',
-        callers: [{ name: 'runY', file: 'src/y.ts', line: 7 }],
+        callers: [{ name: 'runY', file: 'src/y.ts', line: 7, endpoints: ['GET /a'], crons: ['nightly'] }],
         endpoints_affected: ['GET /a'],
         crons_affected: ['nightly'],
       },
@@ -116,6 +116,7 @@ describe('toBlastRadius', () => {
       reason: 'index_partial',
     });
     expect(blast.downstream[0]).toMatchObject({ endpoints_affected: [], crons_affected: [] });
+    expect(blast.downstream[0]!.callers[0]).toMatchObject({ endpoints: [], crons: [] });
     expect(blast).toMatchObject({ degraded: true, reason: 'index_partial' });
   });
 

@@ -90,7 +90,15 @@ d('blast radius route (Testcontainers pg)', () => {
       downstream: [
         {
           symbol: 'toDto',
-          callers: [{ name: 'list', file: 'src/routes.ts', line: 12 }],
+          callers: [
+            {
+              name: 'list',
+              file: 'src/routes.ts',
+              line: 12,
+              endpoints: ['GET /things'],
+              crons: [],
+            },
+          ],
           endpoints_affected: ['GET /things'],
           crons_affected: [],
         },

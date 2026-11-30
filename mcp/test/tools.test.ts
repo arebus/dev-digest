@@ -354,6 +354,21 @@ describe('get_blast_radius', () => {
     ]);
   });
 
+  it('accepts callers without per-caller endpoints and crons', async () => {
+    api.blast = {
+      ...api.blast,
+      downstream: [
+        {
+          symbol: 'toDto',
+          callers: [{ name: 'list', file: 'src/routes.ts', line: 12 }],
+          endpoints_affected: [],
+          crons_affected: [],
+        },
+      ],
+    };
+    expect(await output('get_blast_radius', args)).toEqual(api.blast);
+  });
+
   it('fills in degraded and reason when the API omits them', async () => {
     api.blast = { changed_symbols: [], downstream: [], summary: '' };
     expect(await output('get_blast_radius', args)).toEqual({

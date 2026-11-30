@@ -6,7 +6,7 @@
 - `GET /pulls/:id/blast` maps the repo-intel facade's `BlastResult` to the shared `BlastRadius`
   contract (`modules/blast`). No model call, no migration; the facade is unchanged.
 - Consumers: the "Blast radius" block on the PR Overview tab and the MCP tool `get_blast_radius`.
-- Out of scope: graph view, tree/graph toggle, prior PRs.
+- Out of scope: prior PRs.
 
 **Decisions**
 - Changed files come from the stored PR files, else from the clone's diff, else none.
@@ -14,11 +14,16 @@
   the symbol's declaring file is dropped.
 - Symbols are ordered by highest caller rank, then caller count, then name; callers by rank,
   file, line. Endpoints and crons are the union over a symbol's caller files.
+- Each caller also carries the `endpoints` and `crons` of its own file (`[]` when there are none).
+  Both are optional in the contract so that stored payloads still parse.
 - `degraded` and `reason` are always sent. `reason` is `flag_off` when repo-intel is disabled.
   Otherwise the index state (`repoIntel.getIndexState`) decides first: `partial` →
   `index_partial`, `failed`/`degraded` → the stored reason or `index_failed`. This is needed
   because the facade answers a partial index with `degraded: false`.
 - Each request logs `source: persistent_index | fallback` with the counts.
+- UI: a Tree | Graph toggle (Tree by default). Tree is the collapsible list per symbol; Graph is a
+  plain SVG with three columns: changed symbol → callers → endpoints and crons. A caller shared by
+  several symbols is drawn once and links to its first call site.
 - UI: after "Resync" the block refetches every 3 s while the map is degraded.
 
 **Acceptance**

@@ -39,6 +39,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-23 — `@devdigest/ui` `Tabs` renders plain `<button>`s (no `role="tab"`) and draws its own bottom border: query tabs with `getByRole("button")` and don't add a second border around it (`vendor/ui/kit/Tabs.tsx`).
 - 2026-11-27 — `@testing-library/user-event` is not installed — write interaction tests with `fireEvent` (`client/package.json`).
 - 2026-11-27 — The seeded `acme/payments-api` PR #482 has no `patch` text, so inline findings there only ever show in the "outside the diff" block — check line anchoring on a real imported PR (`components/diff-viewer/FileCard`).
+- 2026-11-30 — The PR page scrolls in an inner container, so a headless `captureBeyondViewport` screenshot comes out blank; use a tall viewport plus `scrollIntoView()`. `agent-browser` is not installed locally, but headless Chrome over CDP from Node 22 works (`pulls/[number]/page.tsx`).
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->

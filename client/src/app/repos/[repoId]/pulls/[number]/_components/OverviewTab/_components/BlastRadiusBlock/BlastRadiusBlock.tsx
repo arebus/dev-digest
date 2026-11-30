@@ -7,7 +7,9 @@ import { useTranslations } from "next-intl";
 import { Badge, Button, SectionLabel, Skeleton } from "@devdigest/ui";
 import { useBlastRadius } from "@/lib/hooks/blast";
 import { useResyncRepoIntel } from "@/lib/hooks/repo-intel";
+import { BlastGraph } from "./_components/BlastGraph";
 import { SymbolImpact } from "./_components/SymbolImpact";
+import { ViewToggle, type BlastView } from "./_components/ViewToggle";
 import { STAT_KEYS } from "./constants";
 import { blastStats } from "./helpers";
 import { s } from "./styles";
@@ -21,6 +23,7 @@ interface BlastRadiusBlockProps {
 
 export function BlastRadiusBlock({ prId, repoId, repoFullName, headSha }: BlastRadiusBlockProps) {
   const t = useTranslations("blast");
+  const [view, setView] = React.useState<BlastView>("tree");
   const resync = useResyncRepoIntel(repoId);
   const { data, isError, refetch } = useBlastRadius(prId, { poll: resync.isSuccess });
   const stats = data && blastStats(data);
@@ -54,15 +57,20 @@ export function BlastRadiusBlock({ prId, repoId, repoFullName, headSha }: BlastR
       <div style={s.box}>
         {data && stats ? (
           <>
-            <dl style={s.stats}>
-              {STAT_KEYS.map((key) => (
-                <div key={key} style={s.stat}>
-                  <dt style={s.statLabel}>{t(`stat.${key}`)}</dt>
-                  <dd style={s.statValue}>{stats[key]}</dd>
-                </div>
-              ))}
-            </dl>
-            {data.downstream.length === 0 ? (
+            <div style={s.statRow}>
+              <dl style={s.stats}>
+                {STAT_KEYS.map((key) => (
+                  <div key={key} style={s.stat}>
+                    <dt style={s.statLabel}>{t(`stat.${key}`)}</dt>
+                    <dd style={s.statValue}>{stats[key]}</dd>
+                  </div>
+                ))}
+              </dl>
+              <ViewToggle value={view} onChange={setView} />
+            </div>
+            {view === "graph" ? (
+              <BlastGraph blast={data} repoFullName={repoFullName} headSha={headSha} />
+            ) : data.downstream.length === 0 ? (
               <span style={s.muted}>{t("noDownstream", { count: stats.symbols })}</span>
             ) : (
               <ul style={s.symbols}>

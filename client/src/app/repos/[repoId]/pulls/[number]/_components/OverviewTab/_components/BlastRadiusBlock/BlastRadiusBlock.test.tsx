@@ -15,7 +15,15 @@ const BLAST: BlastRadius = {
   downstream: [
     {
       symbol: "toDto",
-      callers: [{ name: "list", file: "src/[id]/routes.ts", line: 12 }],
+      callers: [
+        {
+          name: "list",
+          file: "src/[id]/routes.ts",
+          line: 12,
+          endpoints: ["GET /things"],
+          crons: ["nightly-sync"],
+        },
+      ],
       endpoints_affected: ["GET /things"],
       crons_affected: ["nightly-sync"],
     },
@@ -103,6 +111,57 @@ describe("BlastRadiusBlock", () => {
 
     expect(screen.getByText("src/[id]/routes.ts:12")).toBeDefined();
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("switches to the graph, links its callers to GitHub and back to the tree", async () => {
+    stubFetch(BLAST);
+    renderBlock();
+
+    const tree = await screen.findByRole("button", { name: "Tree" });
+    const graph = screen.getByRole("button", { name: "Graph" });
+    expect(tree.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("img", { name: "Blast radius graph" })).toBeNull();
+
+    fireEvent.click(graph);
+
+    expect(graph.getAttribute("aria-pressed")).toBe("true");
+    const svg = screen.getByRole("img", { name: "Blast radius graph" });
+    expect(svg.getAttribute("viewBox")).toBe("0 0 900 88");
+    expect(screen.queryByRole("button", { name: /toDto/ })).toBeNull();
+    for (const label of ["changed symbol", "callers", "endpoints affected", "crons affected"]) {
+      expect(screen.getByRole("list").textContent).toContain(label);
+    }
+    const link = screen.getByRole("link", { name: /list/ });
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/acme/api/blob/abc123/src/%5Bid%5D/routes.ts#L12",
+    );
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+
+    fireEvent.click(tree);
+
+    expect(screen.queryByRole("img", { name: "Blast radius graph" })).toBeNull();
+    expect(screen.getByRole("button", { name: /toDto/ })).toBeDefined();
+  });
+
+  it("draws plain caller nodes while the repo name is unknown", async () => {
+    stubFetch(BLAST);
+    renderBlock(null);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Graph" }));
+
+    expect(screen.getByText("list")).toBeDefined();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("says there is nothing to graph without downstream callers", async () => {
+    stubFetch(EMPTY);
+    renderBlock();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Graph" }));
+
+    expect(screen.getByText("No downstream callers to graph.")).toBeDefined();
+    expect(screen.queryByRole("img", { name: "Blast radius graph" })).toBeNull();
   });
 
   it("resyncs degraded data and polls until it is no longer degraded", async () => {

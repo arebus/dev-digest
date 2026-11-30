@@ -3,6 +3,7 @@ import {
   Review,
   Finding,
   Intent,
+  BlastCaller,
   BlastRadius,
   PrBrief,
   Risks,
@@ -135,6 +136,15 @@ describe('AI contracts parse fixtures', () => {
       'flag_off',
     );
     expect(BlastRadius.safeParse({ ...old, reason: 'other' }).success).toBe(false);
+  });
+
+  it('BlastCaller: endpoints and crons are optional string lists', () => {
+    const old = { name: 'list', file: 'a.ts', line: 1 };
+    expect(BlastCaller.parse(old)).toEqual(old);
+    const full = { ...old, endpoints: ['GET /x'], crons: [] };
+    expect(BlastCaller.parse(full)).toEqual(full);
+    expect(BlastCaller.safeParse({ ...old, endpoints: 'GET /x' }).success).toBe(false);
+    expect(BlastCaller.safeParse({ ...old, crons: [1] }).success).toBe(false);
   });
 
   it('Conformance / Onboarding / EvalRun / MemoryItem', () => {

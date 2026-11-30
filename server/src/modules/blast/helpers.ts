@@ -82,7 +82,13 @@ export function toBlastRadius(result: BlastResult, opts: BlastOptions): BlastRad
       const facts = rows.map((r) => result.factsByFile?.[r.file]);
       return {
         symbol,
-        callers: rows.map((r) => ({ name: r.symbol, file: r.file, line: r.line })),
+        callers: rows.map((r, i) => ({
+          name: r.symbol,
+          file: r.file,
+          line: r.line,
+          endpoints: union(facts[i]?.endpoints ?? []),
+          crons: union(facts[i]?.crons ?? []),
+        })),
         endpoints_affected: union(facts.flatMap((f) => f?.endpoints ?? [])),
         crons_affected: union(facts.flatMap((f) => f?.crons ?? [])),
       };

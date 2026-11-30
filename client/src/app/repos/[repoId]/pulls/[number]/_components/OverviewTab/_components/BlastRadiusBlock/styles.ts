@@ -11,6 +11,12 @@ export const s = {
     gap: 16,
   } satisfies CSSProperties,
   headerRight: { display: "flex", alignItems: "center", gap: 8 } satisfies CSSProperties,
+  statRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 16,
+  } satisfies CSSProperties,
   stats: {
     display: "flex",
     flexWrap: "wrap",
