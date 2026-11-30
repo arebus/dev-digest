@@ -9,7 +9,7 @@ Local MCP server (stdio) for DevDigest. It calls the API at `DEVDIGEST_API_URL`
 | `run_agent_on_pr` | Starts a review, returns `run_id` at once (paid LLM call) | yes |
 | `get_findings` | Verdict and findings by `run_id`, or the latest run of `repo` + `pr` | no |
 | `get_conventions` | Repo conventions | no |
-| `get_blast_radius` | Stub: returns `not_implemented` | no |
+| `get_blast_radius` | A PR's changed symbols, their callers, affected endpoints and crons (`GET /pulls/:id/blast`) | no |
 
 ## Commands
 

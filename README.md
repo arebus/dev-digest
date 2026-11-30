@@ -92,7 +92,7 @@ These are intentionally **not** in the starter — each milestone adds one back:
 
 [`mcp/`](mcp/README.md) exposes DevDigest to Claude Code and other MCP clients
 with five tools: `list_agents`, `run_agent_on_pr`, `get_findings`,
-`get_conventions` and `get_blast_radius` (a stub for now). Install once with
+`get_conventions` and `get_blast_radius`. Install once with
 `cd mcp && npm install`, start the API (`./scripts/dev.sh`), then open Claude
 Code in the repo root: [`.mcp.json`](.mcp.json) registers the server.
 

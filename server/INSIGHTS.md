@@ -29,6 +29,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-30 — `buildApp` reaps every `running` run on boot, so a test that needs an in-flight `agent_runs` row must insert it after building the app (`app.ts` · `reapStaleRuns`).
 - 2026-11-30 — `checks.sh` `boundaries` fails on old violations once a file is edited (fat `pulls/routes.ts`, old repository type imports) — put new routes in a separate plugin, as `modules/pulls/lookup-routes.ts` does (`.claude/scripts/depcruise-boundaries.cjs`).
 - 2026-11-30 — Running a disabled agent by id is a 409 `agent_disabled` for every client, so the web `RunReviewDropdown` lists only enabled agents — check UI callers before adding a run rule (`modules/reviews/service.ts` · `resolveTargets`).
+- 2026-11-30 — `repoIntel.getBlastRadius` answers a `partial` index with `degraded: false`, and its ripgrep fallback always says `no_data` — read `getIndexState` too when an incomplete index must be shown (`modules/blast/helpers.ts` · `degradedReason`).
+- 2026-11-30 — Blast limits differ from their names: `MAX_CALLERS_PER_SYMBOL` slices ALL callers to 20 on the persistent path, the fallback is uncapped, and `BFS_DEPTH` is not applied (direct callers only) (`modules/repo-intel/service.ts` · `tryPersistentBlast`).
+- 2026-11-30 — Index status `full` does not mean current: check `lastIndexedSha` from `GET /repos/:id/index-state` and resync before judging a blast map (`modules/repo-intel`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -68,6 +71,8 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-11-30 — MCP support
 - Added boot reaping, boundaries, disabled-agent and 429 notes. Spec: `specs/06-mcp-support.md`.
+### 2026-11-30 — Blast radius
+- Added partial-index reporting, the real blast limits and the stale-`full`-index trap. Spec: `specs/07-blast-radius.md`.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

@@ -28,6 +28,7 @@ describe('HttpDevDigestApi requests', () => {
     await api.listPullRuns(IDS.pr);
     await api.getRun(IDS.run);
     await api.listConventions(IDS.repo);
+    await api.getBlastRadius(IDS.pr);
 
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       'http://127.0.0.1:3001/agents',
@@ -36,6 +37,7 @@ describe('HttpDevDigestApi requests', () => {
       `http://127.0.0.1:3001/pulls/${IDS.pr}/runs`,
       `http://127.0.0.1:3001/runs/${IDS.run}`,
       `http://127.0.0.1:3001/repos/${IDS.repo}/conventions`,
+      `http://127.0.0.1:3001/pulls/${IDS.pr}/blast`,
     ]);
     expect(fetch.mock.calls[0]![1]?.method).toBeUndefined();
     expect(fetch.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);

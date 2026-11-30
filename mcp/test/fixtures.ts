@@ -2,6 +2,7 @@
 import { ApiError, type DevDigestApi } from '../src/api.js';
 import type {
   Agent,
+  BlastRadius,
   ConventionCandidate,
   FindingRecord,
   PullLookup,
@@ -101,6 +102,20 @@ export class FakeApi implements DevDigestApi {
   ];
   repos: Repo[] = [repo];
   conventions: ConventionCandidate[] = [];
+  blast: BlastRadius = {
+    changed_symbols: [{ name: 'toDto', file: 'src/helpers.ts', kind: 'function' }],
+    downstream: [
+      {
+        symbol: 'toDto',
+        callers: [{ name: 'list', file: 'src/routes.ts', line: 12 }],
+        endpoints_affected: ['GET /things'],
+        crons_affected: [],
+      },
+    ],
+    summary: '1 symbol · 1 caller · 1 endpoint · 0 crons',
+    degraded: false,
+    reason: null,
+  };
   runs: RunDetail[] = [runDetail()];
   /** Run already in progress for the PR: `startReview` reuses it. */
   activeRunId: string | null = null;
@@ -163,5 +178,11 @@ export class FakeApi implements DevDigestApi {
   async listConventions(repoId: string) {
     this.record(`listConventions ${repoId}`);
     return this.conventions;
+  }
+
+  async getBlastRadius(prId: string): Promise<BlastRadius> {
+    this.record(`getBlastRadius ${prId}`);
+    if (prId !== IDS.pr) throw new ApiError(404, 'not_found', 'Pull request not found');
+    return this.blast;
   }
 }

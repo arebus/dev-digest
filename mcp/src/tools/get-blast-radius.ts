@@ -1,17 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/server';
-import { MESSAGES, TOOL_DESCRIPTIONS } from '../descriptions.js';
+import { TOOL_DESCRIPTIONS } from '../descriptions.js';
 import { respond } from '../errors.js';
 import { getBlastRadiusInput, getBlastRadiusOutput } from '../schemas.js';
-import { READ_ONLY } from './types.js';
+import { READ_ONLY, type ToolDeps } from './types.js';
 
-/**
- * Stub: validates the arguments and calls nothing.
- *
- * TODO (M4 homework): add an API route that maps the internal `BlastResult`
- * (server repo-intel/types.ts, `RepoIntelService.getBlastRadius`) to the shared
- * `BlastRadius` contract, and call it from here.
- */
-export function registerGetBlastRadius(server: McpServer): void {
+export function registerGetBlastRadius(server: McpServer, { api, resolver }: ToolDeps): void {
   server.registerTool(
     'get_blast_radius',
     {
@@ -20,13 +13,21 @@ export function registerGetBlastRadius(server: McpServer): void {
       outputSchema: getBlastRadiusOutput,
       annotations: READ_ONLY,
     },
-    () =>
-      respond(async () => ({
-        status: 'not_implemented',
-        changed_symbols: [],
-        downstream: [],
-        summary: '',
-        message: MESSAGES.blast_stub,
-      })),
+    ({ repo: input, pr }) =>
+      respond(
+        async () => {
+          const repo = await resolver.repo(input);
+          const pull = await resolver.pull(repo, pr);
+          const blast = await api.getBlastRadius(pull.id);
+          return {
+            changed_symbols: blast.changed_symbols,
+            downstream: blast.downstream,
+            summary: blast.summary,
+            degraded: blast.degraded ?? false,
+            reason: blast.reason ?? null,
+          };
+        },
+        () => resolver.clearCache(),
+      ),
   );
 }

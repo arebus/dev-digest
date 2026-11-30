@@ -24,7 +24,7 @@ export function createServer({ api, now = Date.now }: ServerOptions): McpServer 
   registerRunAgentOnPr(server, deps);
   registerGetFindings(server, deps);
   registerGetConventions(server, deps);
-  registerGetBlastRadius(server);
+  registerGetBlastRadius(server, deps);
 
   return server;
 }

@@ -89,9 +89,8 @@ export const getConventionsOutput = z.object({
 
 export const getBlastRadiusInput = z.object({ repo, pr });
 
-/** `BlastRadius` from the shared contracts (brief.ts) plus `status` and `message`. */
+/** Mirrors `BlastRadius` from the shared contracts (brief.ts). */
 export const getBlastRadiusOutput = z.object({
-  status: z.literal('not_implemented'),
   changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })),
   downstream: z.array(
     z.object({
@@ -102,5 +101,8 @@ export const getBlastRadiusOutput = z.object({
     }),
   ),
   summary: z.string(),
-  message: z.string(),
+  degraded: z.boolean(),
+  reason: z
+    .enum(['flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data'])
+    .nullable(),
 });

@@ -2,6 +2,7 @@
 import type {
   Agent,
   ApiErrorBody,
+  BlastRadius,
   ConventionCandidate,
   PullLookup,
   Repo,
@@ -23,6 +24,7 @@ export interface DevDigestApi {
   getRun(runId: string): Promise<RunDetail>;
   startReview(prId: string, agentId: string): Promise<ReviewRunResponse>;
   listConventions(repoId: string): Promise<ConventionCandidate[]>;
+  getBlastRadius(prId: string): Promise<BlastRadius>;
 }
 
 /** The only error a `DevDigestApi` throws. */
@@ -92,6 +94,10 @@ export class HttpDevDigestApi implements DevDigestApi {
 
   listConventions(repoId: string) {
     return this.request<ConventionCandidate[]>(`/repos/${encodeURIComponent(repoId)}/conventions`);
+  }
+
+  getBlastRadius(prId: string) {
+    return this.request<BlastRadius>(`/pulls/${encodeURIComponent(prId)}/blast`);
   }
 
   /** GET, or POST when a body is given. */

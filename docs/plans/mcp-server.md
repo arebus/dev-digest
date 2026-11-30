@@ -89,12 +89,14 @@ Claude Code (та іншим MCP-клієнтам) 5 інструментів, �
 - Вихід: `{ repo, conventions: [{ rule, evidence_path, confidence }], total, truncated, hint? }` (порожньо → `hint` = `conventions_empty`). Помилки: `repo_not_found`, `api_unreachable`, `api_error`.
 - API: `GET /repos`, `GET /repos/:id/conventions`.
 
-### 5. `get_blast_radius` — заглушка, read-only
+### 5. `get_blast_radius` — read-only
 - Опис: дослівно з розділу «Фінальні описи».
 - Вхід: `{ repo: string, pr: number|string }`
-- Вихід (форма вирівняна з `BlastRadius` у `server/src/vendor/shared/contracts/brief.ts` + `status`):
-  `{ status: 'not_implemented', changed_symbols: [], downstream: [], summary: "", message }`, де `message` = `blast_stub`. Не `isError`, API не викликає.
-  TODO-коментар: майбутній маршрут мапить внутрішній `BlastResult` (`repo-intel/types.ts`, `RepoIntelService.getBlastRadius`) → `BlastRadius`.
+- Вихід (дзеркалить `BlastRadius` з `server/src/vendor/shared/contracts/brief.ts`):
+  `{ changed_symbols, downstream: [{ symbol, callers: [{ name, file, line }], endpoints_affected, crons_affected }], summary, degraded, reason }`; `degraded` і `reason` присутні завжди.
+- Кроки: resolve repo/pr (без GitHub-синку) → `GET /pulls/:id/blast`. Мапінг `BlastResult` → `BlastRadius` живе в сервері (`modules/blast`, див. `server/specs/07-blast-radius.md`).
+- Помилки: `repo_not_found`, `pr_not_found`, `api_unreachable`, `api_error`; неочікуваний 404 чистить кеш id.
+- Фаза 1 (історія): інструмент був заглушкою `not_implemented`.
 
 ## Фінальні описи — ВЗЯТИ ДОСЛІВНО (verbatim) під час імплементації
 Це єдине джерело правди для model-facing текстів. Не перефразовувати, не скорочувати, не додавати слів; змінювати лише за погодженням з користувачем. Покласти в `mcp/src/descriptions.ts` як константи і використовувати в `registerTool` / `.describe()` / помилках. Тест у `tools.test.ts` звіряє `tools/list` з цими рядками.
@@ -114,7 +116,7 @@ get_conventions:
 Get the house coding conventions DevDigest extracted for a repo (rule + evidence file). Accepted conventions only unless include_pending is true.
 
 get_blast_radius:
-Blast radius (impact map) of a pull request: changed symbols and their downstream callers and endpoints. Not implemented yet: returns status not_implemented.
+Blast radius of a pull request: changed symbols, their downstream callers (file:line) and affected HTTP endpoints and crons. Call before reviewing or changing shared code. degraded=true means best-effort data (see reason).
 ```
 
 ### Описи параметрів (`.describe()`)
@@ -147,7 +149,6 @@ next_after_start:  Call get_findings with run_id in ~30-60s; reviews usually tak
 next_running:      Still running (<seconds>s elapsed). Call get_findings again in ~30s.
 next_failed:       Run failed: <error>. Re-run with run_agent_on_pr.
 conventions_empty: No conventions yet. Extract them on the Conventions page in the DevDigest UI.
-blast_stub:        Blast radius is not implemented yet (M4 homework).
 ```
 
 > **Уточнення при реалізації (zod):** `mcp/tsconfig.json` мапить `zod` → `./node_modules/zod/v3` (лише для типів спільних контрактів), тому код MCP імпортує **`zod/v4`**, ніколи голий `zod`. `server/node_modules` не потрібен.

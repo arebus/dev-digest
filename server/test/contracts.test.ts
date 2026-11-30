@@ -4,6 +4,7 @@ import {
   Finding,
   Intent,
   BlastRadius,
+  PrBrief,
   Risks,
   PrHistory,
   SmartDiff,
@@ -120,6 +121,20 @@ describe('AI contracts parse fixtures', () => {
     });
     expect(d.groups[0]!.role).toBe('core');
     expect(d.groups[1]!.role).toBe('tests');
+  });
+
+  it('BlastRadius: degraded/reason are optional, reason is a closed set', () => {
+    const old = { changed_symbols: [], downstream: [], summary: '' };
+    expect(BlastRadius.parse(old)).toEqual(old);
+    expect(
+      PrBrief.shape.blast.parse(old),
+      'a stored PrBrief payload without the new fields still parses',
+    ).toEqual(old);
+    expect(BlastRadius.parse({ ...old, degraded: false, reason: null }).reason).toBeNull();
+    expect(BlastRadius.parse({ ...old, degraded: true, reason: 'flag_off' }).reason).toBe(
+      'flag_off',
+    );
+    expect(BlastRadius.safeParse({ ...old, reason: 'other' }).success).toBe(false);
   });
 
   it('Conformance / Onboarding / EvalRun / MemoryItem', () => {

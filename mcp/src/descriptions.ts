@@ -13,7 +13,7 @@ export const TOOL_DESCRIPTIONS = {
   get_conventions:
     'Get the house coding conventions DevDigest extracted for a repo (rule + evidence file). Accepted conventions only unless include_pending is true.',
   get_blast_radius:
-    'Blast radius (impact map) of a pull request: changed symbols and their downstream callers and endpoints. Not implemented yet: returns status not_implemented.',
+    'Blast radius of a pull request: changed symbols, their downstream callers (file:line) and affected HTTP endpoints and crons. Call before reviewing or changing shared code. degraded=true means best-effort data (see reason).',
 } as const;
 
 export const PARAM_DESCRIPTIONS = {
@@ -54,5 +54,4 @@ export const MESSAGES = {
     `Still running (${seconds}s elapsed). Call get_findings again in ~30s.`,
   next_failed: (error: string) => `Run failed: ${error}. Re-run with run_agent_on_pr.`,
   conventions_empty: 'No conventions yet. Extract them on the Conventions page in the DevDigest UI.',
-  blast_stub: 'Blast radius is not implemented yet (M4 homework).',
 } as const;

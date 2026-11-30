@@ -1,8 +1,10 @@
 # 01 — Local MCP server (M4)
 
-**Goal:** let an MCP client list reviewers, start a review, read its result and repo conventions.
+**Goal:** let an MCP client list reviewers, start a review, read its result, repo conventions and a
+PR's blast radius.
 
-**Scope:** stdio only; five tools; `get_blast_radius` is a stub. Full plan and verbatim
+**Scope:** stdio only; five tools; `get_blast_radius` returns the API's map
+([server spec 07](../../server/specs/07-blast-radius.md)). Full plan and verbatim
 model-facing texts: [`docs/plans/mcp-server.md`](../../docs/plans/mcp-server.md).
 
 **Decisions**

@@ -50,7 +50,7 @@ const DESCRIPTIONS = {
   get_conventions:
     'Get the house coding conventions DevDigest extracted for a repo (rule + evidence file). Accepted conventions only unless include_pending is true.',
   get_blast_radius:
-    'Blast radius (impact map) of a pull request: changed symbols and their downstream callers and endpoints. Not implemented yet: returns status not_implemented.',
+    'Blast radius of a pull request: changed symbols, their downstream callers (file:line) and affected HTTP endpoints and crons. Call before reviewing or changing shared code. degraded=true means best-effort data (see reason).',
 };
 
 const repoParam = 'Repository as owner/name, e.g. acme/api';
@@ -343,14 +343,52 @@ describe('get_conventions', () => {
 });
 
 describe('get_blast_radius', () => {
-  it('is a stub that never calls the API', async () => {
-    expect(await output('get_blast_radius', { repo: 'acme/api', pr: 42 })).toEqual({
-      status: 'not_implemented',
+  const args = { repo: 'acme/api', pr: 42 };
+
+  it('returns the API map of the resolved PR, without syncing', async () => {
+    expect(await output('get_blast_radius', args)).toEqual(api.blast);
+    expect(api.calls).toEqual([
+      'listRepos',
+      'lookupPull Acme/api 42',
+      `getBlastRadius ${IDS.pr}`,
+    ]);
+  });
+
+  it('fills in degraded and reason when the API omits them', async () => {
+    api.blast = { changed_symbols: [], downstream: [], summary: '' };
+    expect(await output('get_blast_radius', args)).toEqual({
       changed_symbols: [],
       downstream: [],
       summary: '',
-      message: 'Blast radius is not implemented yet (M4 homework).',
+      degraded: false,
+      reason: null,
     });
-    expect(api.calls).toEqual([]);
+    api.blast = { ...api.blast, degraded: true, reason: 'flag_off' };
+    expect(await output('get_blast_radius', args)).toMatchObject({
+      degraded: true,
+      reason: 'flag_off',
+    });
+  });
+
+  it('translates unknown repo and PR', async () => {
+    expect(await errorOf('get_blast_radius', { ...args, repo: 'a/b' })).toBe(
+      'Repo "a/b" is not added in DevDigest. Known: Acme/api. Add it in the DevDigest UI.',
+    );
+    expect(await errorOf('get_blast_radius', { ...args, pr: 7 })).toBe(
+      'PR #7 is not imported in Acme/api. Import it in the DevDigest UI, then retry.',
+    );
+    expect(api.calls.some((c) => c.startsWith('getBlastRadius'))).toBe(false);
+  });
+
+  it('forgets cached ids after a 404', async () => {
+    await output('get_blast_radius', args);
+    api.getBlastRadius = async () => {
+      throw new ApiError(404, 'not_found', 'Pull request not found');
+    };
+    expect(await errorOf('get_blast_radius', args)).toBe(
+      'DevDigest API error not_found: Pull request not found.',
+    );
+    api.repos = [];
+    expect(await errorOf('get_blast_radius', args)).toContain('Known: none.');
   });
 });
