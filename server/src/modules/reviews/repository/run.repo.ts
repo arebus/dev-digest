@@ -1,7 +1,29 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
+import type { AgentRunRow } from '../../../db/rows.js';
 import type { RunSummary, RunTrace } from '@devdigest/shared';
+
+function toRunSummary(run: AgentRunRow, agentName: string | null): RunSummary {
+  return {
+    run_id: run.id,
+    agent_id: run.agentId,
+    agent_name: agentName ?? null,
+    provider: run.provider,
+    model: run.model,
+    status: run.status,
+    error: run.error,
+    duration_ms: run.durationMs,
+    tokens_in: run.tokensIn,
+    tokens_out: run.tokensOut,
+    cost_usd: run.costUsd,
+    findings_count: run.findingsCount,
+    grounding: run.grounding,
+    ran_at: run.ranAt ? run.ranAt.toISOString() : null,
+    score: run.score,
+    blockers: run.blockers,
+  };
+}
 
 // ---- in-flight / history --------------------------------------------------
 
@@ -48,24 +70,22 @@ export async function listRunsForPull(
     .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
     .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.prId, prId)))
     .orderBy(desc(t.agentRuns.ranAt));
-  return rows.map(({ run, agentName }) => ({
-    run_id: run.id,
-    agent_id: run.agentId,
-    agent_name: agentName ?? null,
-    provider: run.provider,
-    model: run.model,
-    status: run.status,
-    error: run.error,
-    duration_ms: run.durationMs,
-    tokens_in: run.tokensIn,
-    tokens_out: run.tokensOut,
-    cost_usd: run.costUsd,
-    findings_count: run.findingsCount,
-    grounding: run.grounding,
-    ran_at: run.ranAt ? run.ranAt.toISOString() : null,
-    score: run.score,
-    blockers: run.blockers,
-  }));
+  return rows.map(({ run, agentName }) => toRunSummary(run, agentName));
+}
+
+/** One run of the workspace, with the PR it ran on. */
+export async function getRun(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<(RunSummary & { pr_id: string | null }) | undefined> {
+  const [row] = await db
+    .select({ run: t.agentRuns, agentName: t.agents.name })
+    .from(t.agentRuns)
+    .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
+    .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.id, runId)))
+    .limit(1);
+  return row ? { ...toRunSummary(row.run, row.agentName), pr_id: row.run.prId } : undefined;
 }
 
 /**

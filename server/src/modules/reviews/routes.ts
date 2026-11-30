@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { RunRequest } from '@devdigest/shared';
-import type { RunEvent, SmartDiffResponse } from '@devdigest/shared';
+import type { RunDetail, RunEvent, SmartDiffResponse } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
@@ -10,6 +10,7 @@ import { ReviewService } from './service.js';
 /**
  * reviews module.
  *   POST   /pulls/:id/review  {agentId} | {all:true}  → run review(s); returns runs
+ *   GET    /runs/:id                                   → run status + review with findings
  *   GET    /runs/:id/events                            → SSE stream of RunEvent (replay-first)
  *   GET    /runs/:id/trace                             → the single-document RunTrace
  *   GET    /pulls/:id/reviews                          → persisted reviews + findings for a PR
@@ -104,6 +105,12 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
   app.get('/pulls/:id/runs', { schema: { params: IdParams } }, async (req) => {
     const { workspaceId } = await getContext(container, req);
     return service.listRuns(workspaceId, req.params.id);
+  });
+
+  // ---- One run: status + (once done) the review with its findings ----------
+  app.get('/runs/:id', { schema: { params: IdParams } }, async (req): Promise<RunDetail> => {
+    const { workspaceId } = await getContext(container, req);
+    return service.getRun(workspaceId, req.params.id);
   });
 
   // ---- Delete one run from the history (+ its trace) ----------------------

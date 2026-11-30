@@ -99,6 +99,7 @@
   "runReview": {
     "runAll": "Run all enabled agents",
     "configureAgents": "Configure agents…",
+    "noEnabledAgents": "No enabled agents — enable one",
     "running": "Running…",
     "runReview": "Run Review",
     "mergedWarning": "Already merged — review is informational",

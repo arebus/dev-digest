@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import settings from './settings/routes.js';
 import repos from './repos/routes.js';
 import pulls from './pulls/routes.js';
+import pullsLookup from './pulls/lookup-routes.js';
 import polling from './polling/routes.js';
 import workspace from './workspace/routes.js';
 import agents from './agents/routes.js';
@@ -28,6 +29,7 @@ export const modules: Record<string, FastifyPluginAsync> = {
   settings,
   repos,
   pulls,
+  pullsLookup,
   polling,
   workspace,
   agents,

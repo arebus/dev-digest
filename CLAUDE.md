@@ -3,16 +3,17 @@
 Local-first AI PR review: import a PR → run agent review → grounded findings.
 Starter template; milestones M1–M8 add features back (see README roadmap).
 
-## Stack (4 independent packages, NO workspace, each has its own lockfile)
+## Stack (5 independent packages, NO workspace, each has its own lockfile)
 - `client/` (@devdigest/web): Next.js 15, React 19, TanStack Query, Tailwind 4 — pnpm, :3000
 - `server/` (@devdigest/api): Fastify 5, Drizzle 0.45, Postgres 16 + pgvector, zod 3 — pnpm, :3001
 - `reviewer-core/`: pure TS review engine (diff → prompt → LLM → grounding) — npm
 - `e2e/`: agent-browser flows, no LLM — npm
+- `mcp/` (@devdigest/mcp): local stdio MCP server, thin HTTP client of the API — npm
 - Node ≥22, pnpm ≥10, Docker (Postgres only)
 
 ## Commands
 - Everything: `./scripts/dev.sh` (flags: `--no-seed --no-client --db-only`)
-- Per package: `pnpm dev | test | typecheck` (reviewer-core/e2e: `npm test`)
+- Per package: `pnpm dev | test | typecheck` (reviewer-core/e2e/mcp: `npm test`)
 - DB: `cd server && pnpm db:migrate | db:seed | db:generate`
 - Server unit: `pnpm exec vitest run --exclude '**/*.it.test.ts'`
 - Server integration (needs Docker): `pnpm exec vitest run .it.test`
@@ -49,6 +50,6 @@ Starter template; milestones M1–M8 add features back (see README roadmap).
 
 ## Read when relevant (not auto-loaded — no @imports on purpose)
 - Overview + roadmap: `README.md` · Test strategy: `TESTING.md`
-- Package guides: `client/CLAUDE.md`, `server/CLAUDE.md`, `reviewer-core/CLAUDE.md`, `e2e/CLAUDE.md`
+- Package guides: `client/CLAUDE.md`, `server/CLAUDE.md`, `reviewer-core/CLAUDE.md`, `e2e/CLAUDE.md`, `mcp/CLAUDE.md`
 - Agent prompt rules: `docs/agent-prompts/README.md`
 - Each package has `docs/` (stable explanations), `specs/` (feature briefs), `INSIGHTS.md` (learned gotchas log)
