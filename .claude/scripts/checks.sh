@@ -58,6 +58,8 @@ run client-test client ./node_modules/.bin/vitest run
 run core-typecheck reviewer-core ./node_modules/.bin/tsc --noEmit -p tsconfig.json
 run core-test reviewer-core ./node_modules/.bin/vitest run --passWithNoTests
 run e2e-typecheck e2e ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+run mcp-typecheck mcp ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+run mcp-test mcp ./node_modules/.bin/vitest run
 
 # ---- change-set checks -------------------------------------------------------
 changed=$({
