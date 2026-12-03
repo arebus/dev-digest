@@ -64,4 +64,36 @@ describe('routes (no DB)', () => {
     expect(res.json().error.code).toBe('validation_error');
     await app.close();
   });
+
+  it('GET /runs/:id rejects a non-uuid id with 422', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/runs/not-a-uuid' });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe('validation_error');
+    await app.close();
+  });
+
+  it('GET /pulls/:id/blast rejects a non-uuid id with 422', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/pulls/not-a-uuid/blast' });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe('validation_error');
+    await app.close();
+  });
+
+  it.each([
+    ['no query', ''],
+    ['repo without owner', '?repo=api&number=1'],
+    ['non-integer number', '?repo=acme/api&number=1.5'],
+    ['number below 1', '?repo=acme/api&number=0'],
+    ['number above int4', '?repo=acme/api&number=2147483648'],
+  ])('GET /pulls/lookup → 422 on %s', async (_label, query) => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: `/pulls/lookup${query}` });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe('validation_error');
+    // Proves the static route answered, not GET /pulls/:id (which would flag `id`).
+    expect(JSON.stringify(res.json().error.details)).not.toContain('uuid');
+    await app.close();
+  });
 });

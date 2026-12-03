@@ -13,10 +13,8 @@ import type { Finding, RunSummary, RunTrace } from '@devdigest/shared';
  * composes them so its public API stays identical.
  */
 
-import type { FindingRow, PullRow } from '../../db/rows.js';
-export type { FindingRow, PullRow };
-
-export type ReviewRow = typeof t.reviews.$inferSelect;
+import type { FindingRow, PullRow, ReviewRow } from '../../db/rows.js';
+export type { FindingRow, PullRow, ReviewRow };
 
 import * as reviewRepo from './repository/review.repo.js';
 import * as runRepo from './repository/run.repo.js';
@@ -66,6 +64,19 @@ export class ReviewRepository {
 
   getReview(reviewId: string): Promise<ReviewRow | undefined> {
     return reviewRepo.getReview(this.db, reviewId);
+  }
+
+  /** The review a run produced, with its findings. */
+  reviewForRun(runId: string): Promise<{ review: ReviewRow; findings: FindingRow[] } | undefined> {
+    return reviewRepo.reviewForRun(this.db, runId);
+  }
+
+  /** One run of the workspace (same shape as the history rows, plus its PR). */
+  getRun(
+    workspaceId: string,
+    runId: string,
+  ): Promise<(RunSummary & { pr_id: string | null }) | undefined> {
+    return runRepo.getRun(this.db, workspaceId, runId);
   }
 
   /** In-flight runs for a PR (status='running') — the server-side source of

@@ -3,7 +3,7 @@
  * their arguments — no DB / network / `this`).
  */
 import type { Finding } from '@devdigest/shared';
-import type { FindingRow, PullRow, ReviewRow } from './repository.js';
+import type { FindingRow, PullRow, ReviewRow } from '../../db/rows.js';
 
 // reduceReviews + sliceDiff live in @devdigest/reviewer-core (pure engine logic
 // shared with the CI runner); re-exported here for backward-compatible imports.
@@ -106,4 +106,19 @@ export function formatSkillBlocks(links: SkillBlockInput[]): string[] {
     .filter((l) => l.skill.enabled === true)
     .sort((a, b) => a.order - b.order)
     .map((l) => `### Skill: ${l.skill.name}\n${l.skill.description}\n\n${l.skill.body}`);
+}
+
+/**
+ * Decide, per target agent, whether a new run is needed. An agent that already
+ * has a run in flight on the PR keeps that run (`runningRunId`), so a repeated
+ * request never pays for a duplicate review. Order follows `targets`.
+ */
+export function pickRunnable<A extends { id: string }>(
+  targets: A[],
+  running: { run_id: string; agent_id: string | null }[],
+): { agent: A; runningRunId: string | null }[] {
+  return targets.map((agent) => ({
+    agent,
+    runningRunId: running.find((r) => r.agent_id === agent.id)?.run_id ?? null,
+  }));
 }

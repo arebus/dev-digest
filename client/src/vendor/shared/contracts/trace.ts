@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FindingRecord } from './review-api.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -118,3 +119,20 @@ export const RunSummary = z.object({
   blockers: z.number().int().nullable(),
 });
 export type RunSummary = z.infer<typeof RunSummary>;
+
+/**
+ * Response of `GET /runs/:id`: one run plus the review it produced.
+ * `review` is null unless the run finished with status `done`.
+ */
+export const RunDetail = RunSummary.extend({
+  pr_id: z.string(),
+  review: z
+    .object({
+      verdict: z.string().nullable(),
+      summary: z.string().nullable(),
+      score: z.number().int().nullable(),
+      findings: z.array(FindingRecord),
+    })
+    .nullable(),
+});
+export type RunDetail = z.infer<typeof RunDetail>;

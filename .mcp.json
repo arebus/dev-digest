@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "devdigest": {
+      "command": "${CLAUDE_PROJECT_DIR:-.}/mcp/node_modules/.bin/tsx",
+      "args": ["--tsconfig", "${CLAUDE_PROJECT_DIR:-.}/mcp/tsconfig.json", "${CLAUDE_PROJECT_DIR:-.}/mcp/src/index.ts"],
+      "env": { "DEVDIGEST_API_URL": "${DEVDIGEST_API_URL:-http://127.0.0.1:3001}" }
+    }
+  }
+}

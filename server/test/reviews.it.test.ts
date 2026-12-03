@@ -7,7 +7,8 @@ import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
-import type { Review } from '@devdigest/shared';
+import { RunDetail, type Review } from '@devdigest/shared';
+import { randomUUID } from 'node:crypto';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -344,4 +345,112 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(body.runs.length).toBeGreaterThanOrEqual(2);
     await app.close();
   });
+
+  async function createAgent(app: Awaited<ReturnType<typeof appWith>>, name: string) {
+    return (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name, provider: 'openai', model: 'gpt-4.1', system_prompt: 's' },
+      })
+    ).json();
+  }
+
+  it('GET /runs/:id returns the finished run with its review and findings', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = await createAgent(app, 'RunDetail');
+
+    const started = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })
+    ).json();
+    expect(started.runs[0].reused).toBe(false);
+    const runId = started.runs[0].run_id;
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+
+    const res = await app.inject({ method: 'GET', url: `/runs/${runId}` });
+    expect(res.statusCode).toBe(200);
+    const detail = RunDetail.parse(res.json());
+    expect(detail).toMatchObject({
+      run_id: runId,
+      pr_id: pr.id,
+      agent_id: agent.id,
+      agent_name: 'RunDetail',
+      status: 'done',
+    });
+    expect(detail.review).toMatchObject({ verdict: 'request_changes', score: 65 });
+    expect(detail.review!.findings).toHaveLength(1);
+    expect(detail.review!.findings[0]!.file).toBe('src/config.ts');
+    await app.close();
+  });
+
+  it('GET /runs/:id: review is null while not done; 404 for unknown or foreign runs', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const [running] = await db
+      .insert(t.agentRuns)
+      .values({ workspaceId, prId: pr.id, status: 'running' })
+      .returning();
+    const [otherWs] = await db.insert(t.workspaces).values({ name: 'run-detail-tenant' }).returning();
+    const [foreign] = await db
+      .insert(t.agentRuns)
+      .values({ workspaceId: otherWs!.id, status: 'done' })
+      .returning();
+
+    const res = await app.inject({ method: 'GET', url: `/runs/${running!.id}` });
+    expect(res.statusCode).toBe(200);
+    expect(RunDetail.parse(res.json())).toMatchObject({ status: 'running', review: null });
+
+    for (const id of [foreign!.id, randomUUID()]) {
+      const missing = await app.inject({ method: 'GET', url: `/runs/${id}` });
+      expect(missing.statusCode).toBe(404);
+      expect(missing.json().error.code).toBe('not_found');
+    }
+    await app.close();
+  });
+
+  it('an agent already running on the PR is not started twice: same run_id, reused', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const db = pg.handle.db;
+    const { pr } = await setupRepoAndPr(db, workspaceId);
+    const agent = await createAgent(app, 'Dedupe');
+    // Seeded as in flight (after boot, so the stale-run reaper leaves it alone).
+    const [inFlight] = await db
+      .insert(t.agentRuns)
+      .values({ workspaceId, prId: pr.id, agentId: agent.id, status: 'running' })
+      .returning();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/pulls/${pr.id}/review`,
+      payload: { agentId: agent.id },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().runs).toEqual([
+      { run_id: inFlight!.id, agent_id: agent.id, agent_name: 'Dedupe', reused: true },
+    ]);
+    const rows = await db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+    expect(rows).toHaveLength(1);
+    await app.close();
+  });
+
+  it('running a disabled agent by id → 409 agent_disabled, no run created', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = await createAgent(app, 'Off');
+    await app.inject({ method: 'PUT', url: `/agents/${agent.id}`, payload: { enabled: false } });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/pulls/${pr.id}/review`,
+      payload: { agentId: agent.id },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('agent_disabled');
+    const rows = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, pr.id));
+    expect(rows).toHaveLength(0);
+    await app.close();
+  });
 });
+

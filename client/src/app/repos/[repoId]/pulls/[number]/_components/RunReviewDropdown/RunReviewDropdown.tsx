@@ -1,5 +1,5 @@
 /* RunReviewDropdown — ported from components2.jsx.
-   "Run all enabled agents" / a specific agent → kicks off POST /pulls/:id/review
+   "Run all enabled agents" / a specific enabled agent → kicks off POST /pulls/:id/review
    and hands the resulting runIds up so the parent can stream SSE live status. */
 "use client";
 
@@ -36,7 +36,8 @@ export function RunReviewDropdown({
   const { data: agents } = useAgents();
   const run = useRunReview();
   const all = agents ?? [];
-  const hasEnabled = all.some((a) => a.enabled);
+  const enabled = all.filter((a) => a.enabled);
+  const hasEnabled = enabled.length > 0;
 
   const kick = async (opts: { all?: boolean; agentId?: string }) => {
     onRunStart?.();
@@ -48,17 +49,21 @@ export function RunReviewDropdown({
     }
   };
 
-  // List EVERY agent (not just enabled) so they're always visible; a specific
-  // agent can be run regardless of its enabled flag. "Run all" still targets
-  // only enabled agents.
-  const agentItems: DropdownItemDef[] = all.length
-    ? all.map((a) => ({
+  // Only enabled agents are offered: the API rejects a disabled one (409).
+  const emptyItem: DropdownItemDef = {
+    label: all.length ? t("runReview.noEnabledAgents") : "No agents yet — create one",
+    icon: "Plus",
+    muted: true,
+    onClick: () => router.push("/agents"),
+  };
+  const agentItems: DropdownItemDef[] = hasEnabled
+    ? enabled.map((a) => ({
         label: a.name,
         icon: "Cpu" as const,
-        hint: a.enabled ? a.model : `${a.model} · disabled`,
+        hint: a.model,
         onClick: () => kick({ agentId: a.id }),
       }))
-    : [{ label: "No agents yet — create one", icon: "Plus", muted: true, onClick: () => router.push("/agents") }];
+    : [emptyItem];
 
   const items: DropdownItemDef[] = [
     // Merged/closed PRs can still be reviewed (informational only); lead with a
@@ -69,13 +74,13 @@ export function RunReviewDropdown({
           { divider: true } as DropdownItemDef,
         ]
       : []),
-    {
-      label: t("runReview.runAll"),
-      icon: "Play",
-      ...(hasEnabled ? {} : { muted: true }),
-      onClick: () => kick({ all: true }),
-    },
-    { divider: true },
+    // `muted` is only styling, so with nothing enabled the item is left out.
+    ...(hasEnabled
+      ? [
+          { label: t("runReview.runAll"), icon: "Play" as const, onClick: () => kick({ all: true }) },
+          { divider: true } as DropdownItemDef,
+        ]
+      : []),
     ...agentItems,
     { divider: true },
     { label: t("runReview.configureAgents"), icon: "Settings", muted: true, onClick: () => router.push("/agents") },

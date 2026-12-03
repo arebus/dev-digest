@@ -46,6 +46,8 @@ export const ReviewRunTarget = z.object({
   run_id: z.string(),
   agent_id: z.string(),
   agent_name: z.string(),
+  /** True when this agent was already running on the PR: `run_id` is that run. */
+  reused: z.boolean(),
 });
 export type ReviewRunTarget = z.infer<typeof ReviewRunTarget>;
 

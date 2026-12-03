@@ -88,6 +88,14 @@ These are intentionally **not** in the starter — each milestone adds one back:
 | M7 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats |
 | M8 | Plugin export/import · Agent performance dashboard · weekly digest |
 
+## MCP server (local, stdio)
+
+[`mcp/`](mcp/README.md) exposes DevDigest to Claude Code and other MCP clients
+with five tools: `list_agents`, `run_agent_on_pr`, `get_findings`,
+`get_conventions` and `get_blast_radius`. Install once with
+`cd mcp && npm install`, start the API (`./scripts/dev.sh`), then open Claude
+Code in the repo root: [`.mcp.json`](.mcp.json) registers the server.
+
 ## Prerequisites
 
 - **Node** ≥ 22 · **pnpm** ≥ 10 (`npm i -g pnpm`) · **Docker** (for Postgres)

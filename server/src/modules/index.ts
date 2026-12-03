@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import settings from './settings/routes.js';
 import repos from './repos/routes.js';
 import pulls from './pulls/routes.js';
+import pullsLookup from './pulls/lookup-routes.js';
 import polling from './polling/routes.js';
 import workspace from './workspace/routes.js';
 import agents from './agents/routes.js';
@@ -10,6 +11,7 @@ import skills from './skills/routes.js';
 import repoIntel from './repo-intel/routes.js';
 import conventions from './conventions/routes.js';
 import intent from './intent/routes.js';
+import blast from './blast/routes.js';
 
 /**
  * Module registry. Each feature module is a Fastify plugin in
@@ -28,6 +30,7 @@ export const modules: Record<string, FastifyPluginAsync> = {
   settings,
   repos,
   pulls,
+  pullsLookup,
   polling,
   workspace,
   agents,
@@ -36,4 +39,5 @@ export const modules: Record<string, FastifyPluginAsync> = {
   repoIntel,
   conventions,
   intent,
+  blast,
 };

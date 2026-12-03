@@ -280,6 +280,16 @@ export const IndexStatus = z.object({
 });
 export type IndexStatus = z.infer<typeof IndexStatus>;
 
+// ---- PR lookup by repo name + PR number (`GET /pulls/lookup`) ----
+export const PullLookup = z.object({
+  repo_id: z.string(),
+  pr_id: z.string(),
+  number: z.number().int(),
+  title: z.string(),
+  status: z.string(),
+});
+export type PullLookup = z.infer<typeof PullLookup>;
+
 // ---- Run request (review trigger; owned by A2, contract lives here) ----
 export const RunRequest = z.object({
   agentId: z.string().optional(),

@@ -1,12 +1,19 @@
 import type { Container } from '../../platform/container.js';
-import type { FindingActionKind, RunEventKind, RunTrace, SmartDiff } from '@devdigest/shared';
+import type {
+  FindingActionKind,
+  ReviewRunTarget,
+  RunDetail,
+  RunEventKind,
+  RunTrace,
+  SmartDiff,
+} from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
 import { ReviewRepository } from './repository.js';
 import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
 import { ReviewRunExecutor, type Logger } from './run-executor.js';
 import { actOnFinding as actOnFindingImpl } from './findings.js';
-import { reviewToDto } from './helpers.js';
+import { pickRunnable, reviewToDto } from './helpers.js';
 import { buildSmartDiff, currentOpenFindings } from './smart-diff/index.js';
 
 // Re-export DTO types + converters for backward-compatible imports from
@@ -42,7 +49,8 @@ export class ReviewService {
   // ===========================================================================
 
   /**
-   * Resolve which agents to run. `all` → all enabled agents; else a single agent.
+   * Resolve which agents to run. `all` → all enabled agents; else a single agent,
+   * which must be enabled (409 `agent_disabled`).
    */
   async resolveTargets(
     workspaceId: string,
@@ -52,6 +60,13 @@ export class ReviewService {
     if (opts.agentId) {
       const agent = await this.agents.getById(workspaceId, opts.agentId);
       if (!agent) throw new NotFoundError('Agent not found');
+      if (!agent.enabled) {
+        throw new AppError(
+          'agent_disabled',
+          `Agent "${agent.name}" is disabled. Enable it or pick another agent.`,
+          409,
+        );
+      }
       return [agent];
     }
     throw new AppError('invalid_run_request', 'Provide agentId or all:true', 400);
@@ -100,14 +115,15 @@ export class ReviewService {
    * Run a review for each target agent. Each agent gets its own runId
    * (= agent_runs.id) created up-front so the SSE route can be subscribed
    * before/while the run progresses. A partial failure in one agent does not
-   * abort the others.
+   * abort the others. An agent already running on the PR is not started again:
+   * its entry carries the existing run id with `reused: true`.
    */
   async runReview(
     workspaceId: string,
     prId: string,
     targets: AgentRow[],
     logger?: Logger,
-  ): Promise<{ runs: { run_id: string; agent_id: string; agent_name: string }[]; reviews: ReviewDto[] }> {
+  ): Promise<{ runs: ReviewRunTarget[]; reviews: ReviewDto[] }> {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
     const repo = await this.repo.getRepo(pull.repoId);
@@ -116,25 +132,36 @@ export class ReviewService {
     // Create the agent_run rows up front so a runId is available IMMEDIATELY —
     // the client persists these in global state and subscribes to the SSE
     // stream. The actual (slow) review runs in the background below.
-    const runs: { run_id: string; agent_id: string; agent_name: string }[] = [];
+    const runs: ReviewRunTarget[] = [];
     const jobs: { agent: AgentRow; runId: string }[] = [];
-    for (const agent of targets) {
-      const runId = await this.repo.createAgentRun({
-        workspaceId,
-        agentId: agent.id,
-        prId,
-        provider: agent.provider,
-        model: agent.model,
+    const running = await this.repo.activeRunsForPull(workspaceId, prId);
+    for (const { agent, runningRunId } of pickRunnable(targets, running)) {
+      const runId =
+        runningRunId ??
+        (await this.repo.createAgentRun({
+          workspaceId,
+          agentId: agent.id,
+          prId,
+          provider: agent.provider,
+          model: agent.model,
+        }));
+      runs.push({
+        run_id: runId,
+        agent_id: agent.id,
+        agent_name: agent.name,
+        reused: runningRunId !== null,
       });
-      runs.push({ run_id: runId, agent_id: agent.id, agent_name: agent.name });
-      jobs.push({ agent, runId });
+      if (runningRunId === null) jobs.push({ agent, runId });
     }
 
     // Fire-and-forget: the HTTP response returns now with the runIds; reviews
     // are persisted as each agent finishes and the client refetches on SSE done.
-    void this.executor.executeRuns(workspaceId, pull, repo, jobs, logger).catch((err) => {
-      logger?.error({ prId, err: (err as Error).message }, 'review: background execution crashed');
-    });
+    // Nothing new to run → skip, the shared pre-work (diff, intent) costs money.
+    if (jobs.length > 0) {
+      void this.executor.executeRuns(workspaceId, pull, repo, jobs, logger).catch((err) => {
+        logger?.error({ prId, err: (err as Error).message }, 'review: background execution crashed');
+      });
+    }
 
     return { runs, reviews: [] };
   }
@@ -185,6 +212,23 @@ export class ReviewService {
     const files = await this.repo.getPrFiles(prId);
     const reviews = await this.repo.reviewsForPull(prId);
     return buildSmartDiff(files, currentOpenFindings(reviews));
+  }
+
+  /** One run with its status; the review + findings once it is `done`. */
+  async getRun(workspaceId: string, runId: string): Promise<RunDetail> {
+    await this.assertRunInWorkspace(workspaceId, runId);
+    const run = await this.repo.getRun(workspaceId, runId);
+    // `pr_id` is set null when the PR is deleted: nothing left to report on.
+    if (!run?.pr_id) throw new NotFoundError('Run not found');
+
+    // The review row is written just before the run flips to `done`.
+    const row = run.status === 'done' ? await this.repo.reviewForRun(runId) : undefined;
+    let review: RunDetail['review'] = null;
+    if (row) {
+      const { verdict, summary, score, findings } = reviewToDto(row.review, row.findings);
+      review = { verdict, summary, score, findings };
+    }
+    return { ...run, pr_id: run.pr_id, review };
   }
 
   async getRunTrace(workspaceId: string, runId: string): Promise<RunTrace | undefined> {

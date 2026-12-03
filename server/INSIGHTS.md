@@ -26,6 +26,12 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-23 — `INJECTION_GUARD` is only appended by `assemblePrompt`; a standalone `completeStructured` call (conventions extractor) must append it itself and wrap file text with `wrapUntrusted` — it is now exported from reviewer-core and the `platform/prompt.ts` shim (`modules/conventions/helpers.ts` · `buildExtractionMessages`).
 - 2026-11-23 — `conventions` has only a boolean `accepted` (no status/createdAt): reject = DELETE the row, and re-scan replaces only `accepted=false` rows, skipping new rules equal to an accepted one — no migration needed (`modules/conventions/repository.ts` · `replacePending`).
 - 2026-11-23 — Skill restore is append-only: `POST /skills/:id/versions/:version/restore` re-saves the old body through `repo.update`, so restoring v1 on v3 creates v4, and restoring the body that is already current is a no-op (no bump) (`modules/skills/service.ts` · `restoreVersion`).
+- 2026-11-30 — `buildApp` reaps every `running` run on boot, so a test that needs an in-flight `agent_runs` row must insert it after building the app (`app.ts` · `reapStaleRuns`).
+- 2026-11-30 — `checks.sh` `boundaries` fails on old violations once a file is edited (fat `pulls/routes.ts`, old repository type imports) — put new routes in a separate plugin, as `modules/pulls/lookup-routes.ts` does (`.claude/scripts/depcruise-boundaries.cjs`).
+- 2026-11-30 — Running a disabled agent by id is a 409 `agent_disabled` for every client, so the web `RunReviewDropdown` lists only enabled agents — check UI callers before adding a run rule (`modules/reviews/service.ts` · `resolveTargets`).
+- 2026-11-30 — `repoIntel.getBlastRadius` answers a `partial` index with `degraded: false`, and its ripgrep fallback always says `no_data` — read `getIndexState` too when an incomplete index must be shown (`modules/blast/helpers.ts` · `degradedReason`).
+- 2026-11-30 — Blast limits differ from their names: `MAX_CALLERS_PER_SYMBOL` slices ALL callers to 20 on the persistent path, the fallback is uncapped, and `BFS_DEPTH` is not applied (direct callers only) (`modules/repo-intel/service.ts` · `tryPersistentBlast`).
+- 2026-11-30 — Index status `full` does not mean current: check `lastIndexedSha` from `GET /repos/:id/index-state` and resync before judging a blast map (`modules/repo-intel`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -33,6 +39,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-23 — fflate `unzipSync` `filter` sees `originalSize` before decompressing: use a list pass (filter returns false for all) to pick the one SKILL.md and check its size, then a second pass that decompresses only that entry — keeps scripts in the archive undecompressed (`modules/skills/import.ts`).
 - 2026-11-23 — A per-route `bodyLimit` larger than Fastify's global 1MB works (skills import preview uses 2MB) (`modules/skills/routes.ts`).
 - 2026-11-26 — `OpenRouterProvider.completeStructured` ignores `req.timeoutMs` — wrap the call in `withTimeout` (`reviewer-core/src/llm/openrouter.ts`, `modules/intent/service.ts` · `askModel`).
+- 2026-11-30 — A rate-limit 429 comes back with error code `internal_error`; API clients must key on the HTTP status (`app.ts`).
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -42,6 +49,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-19 — `pnpm db:generate` fails with `drizzle-kit: exec: node: not found` plus a pnpm "lockfile entries failed verification (minimumReleaseAge)" install error — cause: pnpm's pre-run install check, and nvm's node is not on the agent shell PATH — fix: prepend the nvm node `bin` to PATH and run `./node_modules/.bin/drizzle-kit generate` directly (bypasses the install check).
 - 2026-11-26 — `TypeError: Cannot read properties of undefined (reading 'skills')` in `test/skills.it.test.ts` (flaky, ~1 in 10 full `.it` runs, also on untouched code) — cause (from reading, not proven): `completeAgentRun` runs before `saveRunTrace`, so a test that waits for run status can read the trace too early (`modules/reviews/run-executor.ts` · `runOneAgent`).
 - 2026-11-26 — Review integration tests use real secrets: since the intent step, `reviews.it`/`skills.it` would call GitHub and OpenRouter with local keys — run them with `HOME=<empty dir>` and empty `*_API_KEY`/`GITHUB_TOKEN`, keeping `DOCKER_HOST` built from the real HOME (`adapters/secrets/local.ts`).
+- 2026-11-30 — `Diff ready — 0 changed file(s)` followed by verdict `approve`, score 100 — cause: for a merged PR `git diff main...head` is empty, and the `pr_files` fallback is filled only by opening the PR (`GET /pulls/:id`), which MCP never does — fix: not fixed yet; open the PR in the web UI before running (`modules/reviews/diff-loader.ts` · `loadDiff`).
 
 ## Session Notes
 <!-- ### YYYY-MM-DD — task, then 1–3 bullets of what was added. -->
@@ -60,6 +68,11 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-11-26 — Intent Layer. Spec: `specs/04-intent-layer.md`
 - Added the OpenRouter timeout gap, the flaky skills trace test and the real-keys hazard in integration tests.
+
+### 2026-11-30 — MCP support
+- Added boot reaping, boundaries, disabled-agent and 429 notes. Spec: `specs/06-mcp-support.md`.
+### 2026-11-30 — Blast radius
+- Added partial-index reporting, the real blast limits and the stale-`full`-index trap. Spec: `specs/07-blast-radius.md`.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

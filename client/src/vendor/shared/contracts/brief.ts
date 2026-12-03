@@ -56,6 +56,9 @@ export const BlastCaller = z.object({
   name: z.string(),
   file: z.string(),
   line: z.number().int(),
+  /** Of the caller's file. Optional so that stored `PrBrief` payloads still parse. */
+  endpoints: z.array(z.string()).optional(),
+  crons: z.array(z.string()).optional(),
 });
 export type BlastCaller = z.infer<typeof BlastCaller>;
 
@@ -67,10 +70,23 @@ export const DownstreamImpact = z.object({
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
 
+/** Why the map is best-effort (mirrors repo-intel's `DegradedReason`). */
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
 export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  // Optional so that stored `PrBrief` payloads still parse.
+  degraded: z.boolean().optional(),
+  reason: BlastDegradedReason.nullable().optional(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 
