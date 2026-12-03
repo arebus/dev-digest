@@ -12,3 +12,5 @@ so specs load only when relevant.
 - [05 — Smart Diff](05-smart-diff.md): group a PR's files by review role, show current findings inside the diff, toggle back to the original order.
 - [06 — MCP support](06-mcp-support.md): run lookup by id, PR lookup by number, safe run starts.
 - [07 — Blast radius](07-blast-radius.md): a PR's changed symbols, their callers and affected endpoints and crons, on the Overview tab and in MCP.
+- [SPEC-2026-12-03-project-context — Project Context (cross-module)](../../specs/2026-12-03-project-context.md): context-docs module, attachment tables, prompt injection and trace.
+- [SPEC-2026-12-03-onboarding-tour — Onboarding Tour (cross-module)](../../specs/2026-12-03-onboarding-tour.md): onboarding module, hybrid generation over the repo-intel facade, skeleton fallback, stored tour and staleness.

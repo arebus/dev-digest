@@ -15,3 +15,5 @@ which also holds the template and the EARS rules.
 - Each affected package's `specs/README.md` also links to the cross-module spec.
 
 ## Index
+- [SPEC-2026-12-03-project-context — Project Context](2026-12-03-project-context.md): attach repo markdown docs to agents and skills per repo, token counts at selection time, untrusted injection into reviews, full text in the run trace.
+- [SPEC-2026-12-03-onboarding-tour — Onboarding Tour](2026-12-03-onboarding-tour.md): per-repo tour (architecture, critical paths, run locally, reading path, first tasks), hybrid repo-intel + LLM generation, honest skeleton fallback, stale by sha, share and MCP read tool.

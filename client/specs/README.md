@@ -3,3 +3,7 @@
 One file per feature or task brief: goal, scope, acceptance criteria, and
 decisions. Name them `NN-short-name.md`. Link from here, not from CLAUDE.md,
 so specs load only when relevant.
+
+## Index
+- [SPEC-2026-12-03-project-context — Project Context (cross-module)](../../specs/2026-12-03-project-context.md): Project Context page, agent and skill Context tabs, token counts, trace drawer section.
+- [SPEC-2026-12-03-onboarding-tour — Onboarding Tour (cross-module)](../../specs/2026-12-03-onboarding-tour.md): Onboarding Tour page, mermaid diagram, skeleton and stale banners, Share split button.
