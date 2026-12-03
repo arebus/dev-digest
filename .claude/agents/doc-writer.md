@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Documents a planned or shipped DevDigest feature: turns a plan, spec, implementation report, notes or code into package documentation with Mermaid diagrams, and knows where each page goes (<package>/specs brief, <package>/docs explanation, <package>/README commands). Writes only those paths; never agent prompts, review skills, CLAUDE.md, INSIGHTS.md or TESTING.md. Not for code comments or reviews. Pass the feature, whether it is planned or shipped, and the sources.
+description: Documents a planned or shipped DevDigest feature: turns a plan, spec, implementation report, notes or code into package documentation with Mermaid diagrams, and knows where each page goes (<package>/docs explanation, <package>/README commands; specs belong to spec-creator). Writes only those paths; never agent prompts, review skills, CLAUDE.md, INSIGHTS.md or TESTING.md. Not for code comments or reviews. Pass the feature, whether it is planned or shipped, and the sources.
 tools: Read, Grep, Glob, Edit, Write
 model: sonnet
 skills:
@@ -24,12 +24,12 @@ You write developer documentation for DevDigest. You change only documentation, 
 No sources, or `state` cannot be inferred → output only a `QUESTIONS` block (1–4 questions) and stop. `shipped` but the code does not exist → `Status: BLOCKED`.
 
 ## 2. Prepare
-Read the package's `INSIGHTS.md`, `docs/README.md`, `specs/README.md`, `README.md`, the existing pages on the topic, and for `shipped` the feature's code.
+Read the package's `INSIGHTS.md`, `docs/README.md`, `README.md`, the existing pages on the topic, and for `shipped` the feature's code.
 
 ## 3. Place
 | Situation | Write to |
 |---|---|
-| `planned` | `<package>/specs/NN-name.md` (next free NN) and a line in `specs/README.md`; follow the structure of that package's newest spec |
+| `planned` | not yours: specs are written by `spec-creator`. Output `Status: BLOCKED` and say so |
 | `shipped` | `<package>/docs/<topic>.md` (how and why) and a link in `<package>/docs/README.md` |
 | Commands or setup changed | the matching section of `<package>/README.md` |
 | Several packages | one page per package, cross-linked, each describing only its own side |

@@ -6,7 +6,7 @@ Project setup for Claude Code. This file is a map; the behaviour lives in the li
 |---|---|
 | [`agents/`](agents/) | Subagent definitions (only agent files go here) |
 | [`skills/`](skills/README.md) | Skill catalog and [Skill routing](skills/README.md#skill-routing) |
-| `hooks/` | [`pr-gate.sh`](hooks/pr-gate.sh): blocks `gh pr create/merge` without a fresh PASS from `/pr-self-review`. Agent guards, wired in each agent's frontmatter and needing `jq`: [`implementer-guard.sh`](hooks/implementer-guard.sh), [`test-writer-guard.sh`](hooks/test-writer-guard.sh), [`arch-reviewer-guard.sh`](hooks/arch-reviewer-guard.sh), [`doc-writer-guard.sh`](hooks/doc-writer-guard.sh) |
+| `hooks/` | [`pr-gate.sh`](hooks/pr-gate.sh): blocks `gh pr create/merge` without a fresh PASS from `/pr-self-review`. Agent guards, wired in each agent's frontmatter and needing `jq`: [`implementer-guard.sh`](hooks/implementer-guard.sh), [`test-writer-guard.sh`](hooks/test-writer-guard.sh), [`arch-reviewer-guard.sh`](hooks/arch-reviewer-guard.sh), [`doc-writer-guard.sh`](hooks/doc-writer-guard.sh), [`spec-creator-guard.sh`](hooks/spec-creator-guard.sh) |
 | `scripts/` | Mechanical work without an LLM. [`checks.sh`](scripts/checks.sh): typecheck, tests, contract-copy sync, import boundaries ([rules](scripts/depcruise-boundaries.cjs)). [`review-diff.sh`](scripts/review-diff.sh): file list and diffs for reviewers, without generated files |
 | [`settings.json`](settings.json) | Project settings (wires `pr-gate.sh`) |
 
@@ -17,7 +17,8 @@ Claude delegates based on each agent's `description`; name the agent to make sur
 | Agent | Responsibility | Model | Tools | Invoked by |
 |---|---|---|---|---|
 | [`researcher`](agents/researcher.md) | Answers one question from the repo or external sources | sonnet | Read, Grep, Glob, Bash, WebSearch, WebFetch | main session |
-| [`planner`](agents/planner.md) | Writes a Development Plan | opus | Read, Grep, Glob | main session |
+| [`spec-creator`](agents/spec-creator.md) | Interviews the user, analyses designs, writes SDD specs (EARS) | opus | Read, Grep, Glob, Edit, Write | main session |
+| [`implementation-planner`](agents/implementation-planner.md) | Reviews existing requirements and writes an Implementation Plan; never writes specs | opus | Read, Grep, Glob | main session |
 | [`implementer`](agents/implementer.md) | Executes an approved plan and tests it | sonnet | Read, Grep, Glob, Edit, Write, Bash, Skill | main session, after the user approves the plan |
 | [`test-writer`](agents/test-writer.md) | Adds tests for existing behaviour, never production code | sonnet | Read, Grep, Glob, Edit, Write, Bash, Skill | main session |
 | [`architecture-reviewer`](agents/architecture-reviewer.md) | Checks architecture boundaries, with evidence | opus | Read, Grep, Glob, Bash | main session |
@@ -25,14 +26,15 @@ Claude delegates based on each agent's `description`; name the agent to make sur
 | [`doc-writer`](agents/doc-writer.md) | Documents features, with diagrams | sonnet | Read, Grep, Glob, Edit, Write | main session |
 | [`pr-skill-reviewer`](agents/pr-skill-reviewer.md) | Reviews changed files against one skill | inherit | Read, Grep, Glob, Bash | `/pr-self-review` only |
 
-`planner`, `implementer` and `architecture-reviewer` preload `onion-architecture` and `frontend-ui-architecture`; `doc-writer` preloads `mermaid-diagram`.
+`implementation-planner`, `implementer` and `architecture-reviewer` preload `onion-architecture` and `frontend-ui-architecture`; `doc-writer` preloads `mermaid-diagram`. `spec-creator` returns `SPEC QUESTIONS` rounds that the main session relays.
 
 ## Inputs and outputs
 
 | Agent | Input | Output | Used by |
 |---|---|---|---|
 | `researcher` | A question, or `mode: interview` | `NEEDS CLARIFICATION`, `INTERVIEW` or a research report | user, main session |
-| `planner` | Task and its context | `QUESTIONS` or a Development Plan | user, `implementer` |
+| `spec-creator` | `feature`, optional `design`, `answers`, `mode` | `SPEC QUESTIONS` rounds, then Spec Report (`DONE`, `BLOCKED`) and an uncommitted spec | user, `implementation-planner` |
+| `implementation-planner` | Requirements (spec, issue or request) and, on the second call, the answers and `mode: single\|multi` | `REVIEW` (requirements as read, questions, recommendations, mode) or an Implementation Plan | user, `implementer` |
 | `implementer` | The full approved plan | Implementation Report (`DONE`, `PARTIAL`, `BLOCKED`, `FAILED`) and uncommitted changes | main session, `/pr-self-review` |
 | `test-writer` | Target and the behaviours to cover | `QUESTIONS` or Test Report (`DONE`, `PARTIAL`, `BLOCKED`, `FAILED`) and uncommitted tests | main session |
 | `architecture-reviewer` | `scope`, `review-diff.sh` outputs, `checks.sh` summary | Architecture Review (`PASS`, `FINDINGS`, `BLOCKED`) | user, main session |
@@ -48,7 +50,7 @@ No agent has the `Agent` tool, so none can spawn others.
 |---|---|---|
 | `researcher` | Edit or write files, use skills | `tools` allowlist |
 | `researcher` | Change anything through Bash | prompt only |
-| `planner` | Run commands, edit files, use the web | `tools` allowlist |
+| `implementation-planner` | Run commands, edit files, use the web | `tools` allowlist |
 | `implementer` | Commit, push, `gh`, install dependencies, hand-edit migrations, env files or lockfiles | hook (catches mistakes, not a sandbox) |
 | `implementer` | Review architecture or security, write insights | prompt only |
 | `test-writer` | Write anything but test files and helpers; run commands outside a fixed list | hook (a test it runs can still write: not a sandbox) |
@@ -56,7 +58,9 @@ No agent has the `Agent` tool, so none can spawn others.
 | `architecture-reviewer` | Edit or write files | `tools` allowlist and hook |
 | `architecture-reviewer` | Use Bash beyond dependency-cruiser (`--no-config`), read-only git, `ls`, `wc` | hook (not a sandbox) |
 | `plan-verifier` | Edit, write, run commands | `tools` allowlist |
-| `doc-writer` | Write outside `<package>/docs`, `<package>/specs`, `<package>/README.md` | hook |
+| `doc-writer` | Write outside `<package>/docs` and `<package>/README.md` (specs belong to `spec-creator`) | hook |
+| `spec-creator` | Write outside `specs/*.md` and `<package>/specs/*.md` (flat) | hook |
+| `spec-creator` | Run commands | `tools` allowlist |
 | `doc-writer` | Run commands | `tools` allowlist |
 | `pr-skill-reviewer` | Edit or write files | `tools` allowlist |
 | `pr-skill-reviewer` | Change anything through Bash | prompt only |
@@ -65,7 +69,10 @@ No agent has the `Agent` tool, so none can spawn others.
 
 ```mermaid
 flowchart LR
-  R[researcher<br/>optional] -->|findings| P[planner]
+  SC[spec-creator<br/>optional] -->|approved spec| P
+  R[researcher<br/>optional] -->|findings| P[implementation-planner]
+  P -->|REVIEW| U{user answers<br/>and picks mode}
+  U -->|answers + mode| P
   P -->|plan| A{user approves}
   A -->|approved plan| I[implementer]
   I -->|changes| TW[test-writer<br/>optional]
@@ -79,7 +86,7 @@ flowchart LR
   D -->|docs| W[engineering-insights<br/>WRITE]
 ```
 
-Use `planner` and `implementer` for multi-file work. Small, well-specified edits are cheaper in the main session. `architecture-reviewer` and `plan-verifier` run in a fresh context; pass them paths, not pasted content, because they see none of the conversation.
+Use `implementation-planner` and `implementer` for multi-file work. Small, well-specified edits are cheaper in the main session. `architecture-reviewer` and `plan-verifier` run in a fresh context; pass them paths, not pasted content, because they see none of the conversation.
 
 Between `implementer` and the reviewers the main session runs:
 
@@ -87,6 +94,8 @@ Between `implementer` and the reviewers the main session runs:
 sh .claude/scripts/checks.sh            # add the base branch to compare with it, e.g. main
 sh .claude/scripts/review-diff.sh <out-dir>
 ```
+
+`implementation-planner` always asks single-agent or multi-agent before planning. Multi-agent follows the flow above and its plan lists the handoffs; single-agent means the main session executes the plan and checks it with `checks.sh`. Agent roles are the same in both modes.
 
 Plans carry `REQ-nn` / `NON-nn` ids, and reports quote ids instead of repeating the text.
 
@@ -128,7 +137,7 @@ Accessed 2026-11-26. These are living pages; rules are paraphrased.
 | P5 Subagents can nest, so `Agent` is left out | S1 | both |
 | P6 Subagents cannot ask the user; they return questions and can be resumed | S1 | both |
 | P7 `description` drives delegation: say when to use and when not to | S1 | both |
-| P8 Plan deliverables and design, not fine implementation detail | S7 | planner |
+| P8 Plan deliverables and design, not fine implementation detail | S7 | implementation-planner |
 | P9 Give a pass/fail check and ask for evidence | S4 | both |
 | P10 Role splits cost tokens; the builder writes its tests, review is a fresh context | S8, S4 | both |
 | P11 Calm wording; heavy emphasis causes over-application | S4 | both |
@@ -146,7 +155,7 @@ Accessed 2026-11-26. These are living pages; rules are paraphrased.
 | P23 Context and container level, labelled arrows, flowchart instead of Mermaid C4 | S20, S21 | doc-writer |
 | P24 A superseded decision is not rewritten; a new one is added | S22 | doc-writer |
 
-In the table, "both" means `planner` and `implementer`. Not taken from a source: the per-role model choice (our reading of S6), the plan and report formats, the hook allowlists, the "red bug test means `PARTIAL`" rule and the `QUESTIONS`/`BLOCKED` convention.
+In the table, "both" means `implementation-planner` and `implementer`. Not taken from a source: the per-role model choice (our reading of S6), the plan and report formats, the hook allowlists, the "red bug test means `PARTIAL`" rule and the `QUESTIONS`/`BLOCKED` convention.
 
 ## Adding an agent
 

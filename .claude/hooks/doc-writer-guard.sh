@@ -1,6 +1,6 @@
 #!/bin/sh
 # PreToolUse guard for the `doc-writer` subagent only (wired in its frontmatter).
-# Edit/Write: package docs/, specs/ and README.md only.
+# Edit/Write: package docs/ and README.md only (specs/ belongs to spec-creator).
 # It only ever restricts: exit 2 = block the tool call, stderr is shown to Claude.
 
 block() {
@@ -32,9 +32,8 @@ case "$tool" in
       */CLAUDE.md | */INSIGHTS.md) block "CLAUDE.md and INSIGHTS.md are not documentation pages." ;;
       client/README.md | server/README.md | reviewer-core/README.md) ;;
       client/docs/*.md | server/docs/*.md | reviewer-core/docs/*.md) ;;
-      client/specs/*/* | server/specs/*/* | reviewer-core/specs/*/*) block "specs/ is flat: no subfolders." ;;
-      client/specs/*.md | server/specs/*.md | reviewer-core/specs/*.md) ;;
-      *) block "only <package>/docs/**/*.md, <package>/specs/*.md and <package>/README.md may be written." ;;
+      specs/* | */specs/*) block "specs/ belongs to the spec-creator agent." ;;
+      *) block "only <package>/docs/**/*.md and <package>/README.md may be written." ;;
     esac
     ;;
   *) ;;

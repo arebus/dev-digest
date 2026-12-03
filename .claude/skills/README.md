@@ -23,7 +23,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 
 ## Skill routing
 
-Which skills apply to which paths. The `planner` and `implementer` agents follow this table ([agents map](../README.md)). So do `test-writer` (the `client/**` and `server/**` rows), `architecture-reviewer` (read-only, over `client/**`, `server/**`, `vendor/shared` and `reviewer-core/**`) and `doc-writer` (`mermaid-diagram` only).
+Which skills apply to which paths. The `implementation-planner` and `implementer` agents follow this table ([agents map](../README.md)). So do `test-writer` (the `client/**` and `server/**` rows), `architecture-reviewer` (read-only, over `client/**`, `server/**`, `vendor/shared` and `reviewer-core/**`) and `doc-writer` (`mermaid-diagram` only).
 
 | Paths | Always (`/pr-self-review` checks these) | When relevant |
 |---|---|---|

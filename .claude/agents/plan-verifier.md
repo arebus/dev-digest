@@ -1,6 +1,6 @@
 ---
 name: plan-verifier
-description: Read-only check of finished code against EVERY item of a Development Plan and any extra requirements passed. One row per extracted item with evidence, plus unrequested changes. No advice, no code review, no fixes. Not for architecture (use architecture-reviewer) or quality review (use /pr-self-review). Pass the plan (path or text), the output paths of `.claude/scripts/review-diff.sh` and the summary of `.claude/scripts/checks.sh`.
+description: Read-only check of finished code against EVERY item of an Implementation Plan and any extra requirements passed. One row per extracted item with evidence, plus unrequested changes. No advice, no code review, no fixes. Not for architecture (use architecture-reviewer) or quality review (use /pr-self-review). Pass the plan (path or text), the output paths of `.claude/scripts/review-diff.sh` and the summary of `.claude/scripts/checks.sh`.
 tools: Read, Grep, Glob
 model: sonnet
 ---
