@@ -2,7 +2,7 @@
 Spec ID: SPEC-2026-12-03-onboarding-tour
 Status: draft
 Supersedes: None
-Modules: client, server, mcp
+Modules: client, server
 
 ## Problem and user
 A developer who joins an unfamiliar repository has no first-day map of it: what the pieces are, which
@@ -24,7 +24,8 @@ Code reality this spec builds on:
   exists in `contracts/knowledge.ts` in both `vendor/shared` copies and has no consumer.
 - A prompt template `server/src/prompts/onboarding.system.md` exists (structured JSON, grounding on
   provided facts, mermaid `flowchart` rules, `{{language}}` placeholder). No language setting exists
-  in the settings contract; the client ships only the `en` locale.
+  in the settings contract; the client ships only the `en` locale. The tour is always English, so
+  the placeholder is fixed to English.
 - The feature model id `onboarding` ("Onboarding Tour") exists in `FEATURE_MODELS`; the provider and
   model are resolved with `resolveFeatureModel(container, workspaceId, 'onboarding')`.
 - The repo-intel facade offers `getIndexState`, `getTopFilesByRank` (tests, configs and migrations
@@ -39,8 +40,6 @@ Code reality this spec builds on:
   exists; `lib/github-urls.ts` builds `github.com/<owner>/<repo>/blob/<sha>/<path>` links.
 - Similar LLM generation (`POST /repos/:id/conventions/extract`) is a synchronous request limited
   to 5 per minute.
-- MCP exposes `get_blast_radius`, `get_conventions`, `get_findings`, `list_agents` and
-  `run_agent_on_pr`. `mcp/CLAUDE.md` states "Exactly five tools" (see Open questions).
 
 ## Goals / Non-goals
 Goals
@@ -54,7 +53,7 @@ Goals
 - When the index is not usable or the LLM call does not give a valid result, still show an honest,
   deterministic skeleton built without the LLM, with a banner that names the reason.
 - Show the tour as stale when the index has moved since it was generated.
-- Share the tour as a deep link or as Markdown, and expose the stored tour read-only through MCP.
+- Share the tour as a deep link or as Markdown.
 
 Non-goals
 - Automatic generation on page open or after an index refresh (generation is always an explicit
@@ -66,7 +65,8 @@ Non-goals
 - Executing any run command from DevDigest.
 - Editing the tour text by hand.
 - Background jobs or SSE progress for generation.
-- A language setting (the tour is written in English, see Open questions).
+- A language setting or language selector: the tour is always written in English (AC-21).
+- An MCP tool for the tour (no `get_onboarding_tour`; the MCP package is unchanged).
 - A clone or index for the seeded demo repository.
 
 ## User stories
@@ -81,7 +81,6 @@ Non-goals
 - US-6: As an operator, when the index is missing or incomplete or the model fails, I still get a
   skeleton tour and a clear statement of what is missing and why.
 - US-7: As a developer, I share a link to a section or export the whole tour as Markdown.
-- US-8: As a Claude Code user, I read the stored tour through the MCP tool `get_onboarding_tour`.
 
 ## Acceptance criteria (EARS)
 
@@ -147,7 +146,8 @@ Tour content (server)
 - AC-20: The system (shall) send repository file text to the LLM only inside untrusted blocks with
   the injection guard appended to the system prompt, and (shall) never place repository text in a
   prompt-log preview.
-- AC-21: The system (shall) write the tour's prose in English and keep code identifiers, paths,
+- AC-21: The system (shall) always write the tour's prose in English, whatever the repository's
+  language or any workspace setting, offer no language choice, and keep code identifiers, paths,
   package names and commands verbatim.
 
 Onboarding Tour page (client)
@@ -207,14 +207,6 @@ Onboarding Tour page (client)
 - AC-46: The system (shall) show the note of every section without content (AC-17) inside that
   section's card.
 
-MCP
-- AC-47: КОЛИ an MCP client calls `get_onboarding_tour` with a repository `owner/name`, the system
-  (shall) return the stored tour and its readiness, the same data as the stored-tour API.
-- AC-48: ЯКЩО the repository has no stored tour, ТОДІ `get_onboarding_tour` (shall) return no tour
-  and a hint to generate it in the DevDigest UI, and (shall) never start a generation.
-- AC-49: ЯКЩО the repository is unknown, ТОДІ `get_onboarding_tour` (shall) return the same error
-  shape as the other MCP read tools.
-
 ## Edge cases
 | Edge case | AC |
 |---|---|
@@ -248,7 +240,6 @@ MCP
 | Page load failure | AC-45 |
 | Add-repo route `/onboarding` highlighting the tour item | AC-23 |
 | Repository deleted | existing cascade of the `onboarding` table; AC-02 afterwards |
-| MCP call for a repo without a tour, or an unknown repo | AC-48, AC-49 |
 | Instructions hidden in README or source files | AC-20 |
 
 ## Module interactions
@@ -271,7 +262,7 @@ MCP
   - calls the LLM through the container with `resolveFeatureModel(..., 'onboarding')` and a
     standalone structured completion that appends `INJECTION_GUARD` and wraps repo text with
     `wrapUntrusted`; the prompt is the existing `server/src/prompts/onboarding.system.md`, adapted
-    to the typed sections;
+    to the typed sections, with `{{language}}` always filled with English (AC-21);
   - owns the existing `onboarding` table. The sha, mode and reasons are stored inside `json`, so no
     migration is required; if the plan prefers columns, the migration comes from `pnpm db:generate`.
   - keeps an in-process per-repository lock for AC-04.
@@ -287,9 +278,7 @@ MCP
   `OnboardingTourResponse` { `tour` nullable, `readiness` } and `OnboardingGenerateResponse`
   { `tour`, `attempt` { `outcome`, `status_reasons` } }. Diff both copies first; they have
   drifted.
-- mcp new tool `get_onboarding_tour` (read-only annotations, input `repo` as `owner/name`) →
-  resolver → `GET /repos/:id/onboarding`; the description goes in `src/descriptions.ts` and needs
-  the user's approval of its text.
+- MCP: no change (no tool for the tour).
 - Data ownership: the tour JSON belongs to the server DB (`onboarding` table). File text stays in
   the clone and is never stored, only derived prose and paths are.
 
@@ -318,7 +307,6 @@ MCP
 | Feature model choice | workspace settings (`feature_models.onboarding`) | trusted |
 | LLM API key | SecretsProvider | secret |
 | Repository full name for GitHub links | DB (`repos`) | trusted |
-| MCP `repo` argument | MCP client | untrusted until resolved |
 
 ## Untrusted inputs
 - Repository text (README, manifests, source excerpts, paths) is sent to the LLM only inside
@@ -336,21 +324,23 @@ MCP
 - Repository text never enters prompt-log previews or server logs (AC-20, NFR).
 
 ## Open questions
-Defaults and assumptions taken (confirm or override at approval):
-- Storage on fallback (user's stated lean, adopted): a `skeleton` never replaces a stored `full`
-  tour; the page then shows the kept tour with a fallback notice (AC-12, AC-13, AC-41).
-- A `partial` index produces a skeleton (the user's Q3 answer lists partial with missing and
-  failed), even though a partial index still has some rank data. The skeleton uses whatever
-  repo-intel returns.
+None.
+
+Decided (recorded, not open):
+- Confirmed by the user: a `skeleton` never replaces a stored `full` tour; the page then shows the
+  kept tour with a fallback notice (AC-12, AC-13, AC-41).
+- Confirmed by the user: a `partial` index produces a skeleton, which uses whatever repo-intel
+  returns (AC-14, AC-16).
+- Confirmed by the user: the tour is always English, with no language setting or selector (AC-21).
+- Confirmed by the user: no MCP tool for the tour (Non-goals).
 - No clone → 409 `repo_not_ready` and an empty state (AC-03, AC-26), not a skeleton: without a
   clone there is no file to ground on.
 - The attempt outcome is returned only in the POST response; after a page reload, only the stored
   tour and its own status reasons are shown.
-- Language: no language setting exists, so `{{language}}` is fixed to English. Is a setting
-  wanted later?
 - Generation is never automatic, including the skeleton (AC-25).
 - The sha, mode and reasons are stored inside the existing `json` column (no migration).
-- MCP tool count: `mcp/CLAUDE.md` says "Exactly five tools", and `get_onboarding_tour` makes six.
-  The user accepted P9; the package rule and the user-approved `descriptions.ts` text need to be
-  updated with the user's agreement (see Suggested edits outside scope in the report).
-- Diagram node limit (12) is a prompt rule only; the server enforces size, not node count.
+- The diagram node limit (12) is a prompt rule only; the server enforces size, not node count
+  (AC-18).
+- Hybrid generation (Q1 b), LLM-suggested first tasks (Q2 a), Share as a split button (Q4 c),
+  Open on GitHub at the tour sha plus a client-rendered mermaid diagram (Q5), and a synchronous
+  generate (Q6 a). UX proposals accepted: P1–P8, P10 and P11; P9 (MCP tool) was later withdrawn.
