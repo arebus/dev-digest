@@ -30,6 +30,7 @@ case "$tool" in
 
     case "$rel" in
       specs/*/* | client/specs/*/* | server/specs/*/* | reviewer-core/specs/*/* | mcp/specs/*/*) block "specs/ is flat: no subfolders." ;;
+      *.plan.md) block "plans belong to implementation-planner." ;;
       specs/*.md | client/specs/*.md | server/specs/*.md | reviewer-core/specs/*.md | mcp/specs/*.md) ;;
       *) block "only specs/*.md and <package>/specs/*.md (client, server, reviewer-core, mcp) may be written." ;;
     esac
