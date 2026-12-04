@@ -26,3 +26,6 @@ test-results/
 
 # /pr-self-review run artifacts (result + assembled diff)
 .claude/pr-self-review/
+
+# /sdd-run state and reports
+.claude/sdd-runs/

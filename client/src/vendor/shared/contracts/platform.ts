@@ -85,6 +85,24 @@ export const FEATURE_MODELS: FeatureModelDef[] = [
  * through SecretsProvider (.env in MVP). Settings is a flat key/value bag,
  * surfaced as a typed object for the well-known keys.
  */
+export const CONTEXT_DOCS_DEFAULT_GLOBS = ['**/{specs,docs,insights}/**/*.md'] as const;
+export const CONTEXT_DOCS_DEFAULT_MAX_DOC_TOKENS = 4000;
+export const CONTEXT_DOCS_DEFAULT_MAX_RUN_TOKENS = 12000;
+
+/** One Project Context search glob (repo-relative, POSIX, markdown only). */
+export const ContextDocsGlob = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((g) => g.endsWith('.md'), { message: 'Glob must end with .md' })
+  .refine((g) => !g.split('/').includes('..'), { message: "Glob must not contain a '..' segment" })
+  .refine((g) => !g.startsWith('/') && !/^[A-Za-z]:/.test(g), { message: 'Glob must not be absolute' })
+  .refine((g) => !g.includes('\\'), { message: 'Glob must not contain a backslash' });
+export type ContextDocsGlob = z.infer<typeof ContextDocsGlob>;
+
+export const ContextDocsGlobs = z.array(ContextDocsGlob).min(1).max(10);
+export type ContextDocsGlobs = z.infer<typeof ContextDocsGlobs>;
+
 export const SettingsKnown = z.object({
   polling_interval_min: z.number().int().min(1).default(5),
   theme: z.enum(['dark', 'light']).default('dark'),
@@ -93,6 +111,10 @@ export const SettingsKnown = z.object({
   automatic_reviews: z.boolean().default(false),
   /** Per-feature model overrides (provider+model), keyed by FeatureModelId. */
   feature_models: z.record(FeatureModelId, FeatureModelChoice).default({}),
+  /** Project Context: search globs and token caps (workspace-wide). */
+  context_docs_globs: ContextDocsGlobs.default([...CONTEXT_DOCS_DEFAULT_GLOBS]),
+  context_docs_max_doc_tokens: z.number().int().min(500).max(20000).default(CONTEXT_DOCS_DEFAULT_MAX_DOC_TOKENS),
+  context_docs_max_run_tokens: z.number().int().min(1000).max(50000).default(CONTEXT_DOCS_DEFAULT_MAX_RUN_TOKENS),
 });
 export type SettingsKnown = z.infer<typeof SettingsKnown>;
 
@@ -100,7 +122,22 @@ export type SettingsKnown = z.infer<typeof SettingsKnown>;
 export const Settings = SettingsKnown.passthrough();
 export type Settings = z.infer<typeof Settings>;
 
-export const SettingsUpdate = Settings.partial();
+/**
+ * Partial update. If either Project Context cap key is present both must be,
+ * and the per-document cap must not exceed the per-run cap.
+ */
+export const SettingsUpdate = Settings.partial().superRefine((v, ctx) => {
+  const doc = v.context_docs_max_doc_tokens;
+  const run = v.context_docs_max_run_tokens;
+  if (doc === undefined && run === undefined) return;
+  if (doc === undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['context_docs_max_doc_tokens'], message: 'Required together with context_docs_max_run_tokens' });
+  } else if (run === undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['context_docs_max_run_tokens'], message: 'Required together with context_docs_max_doc_tokens' });
+  } else if (doc > run) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['context_docs_max_doc_tokens'], message: 'Per-document cap must not exceed the per-run cap' });
+  }
+});
 export type SettingsUpdate = z.infer<typeof SettingsUpdate>;
 
 // ---- Connection test ----
@@ -201,6 +238,10 @@ export const PrFile = z.object({
   additions: z.number().int(),
   deletions: z.number().int(),
   patch: z.string().nullish(),
+  /** GitHub's file status; absent on stored files. */
+  status: z
+    .enum(['added', 'removed', 'modified', 'renamed', 'copied', 'changed', 'unchanged'])
+    .optional(),
 });
 export type PrFile = z.infer<typeof PrFile>;
 

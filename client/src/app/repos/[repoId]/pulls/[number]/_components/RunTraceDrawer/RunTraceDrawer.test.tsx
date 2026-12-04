@@ -74,6 +74,51 @@ describe("A5 Run Trace drawer (smoke)", () => {
     expect(screen.getByText("12 tokens")).toBeInTheDocument();
   });
 
+  it("tags each spec read as attached or intent, each path once", () => {
+    current = {
+      ...TRACE,
+      specs_read: ["specs/a.md", "specs/b.md"],
+      project_context: {
+        tokens: 300,
+        clone_sha: "abc",
+        docs: [
+          { path: "specs/a.md", source: { kind: "agent", name: "Security" }, tokens: 200, status: "injected" },
+          { path: "docs/c.md", source: { kind: "skill", name: "rubric" }, tokens: 100, status: "truncated" },
+          { path: "docs/gone.md", source: { kind: "agent", name: "Security" }, tokens: 0, status: "missing" },
+        ],
+      },
+    };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    const tagOf = (path: string) => screen.getByText(path).parentElement!.textContent;
+    expect(tagOf("specs/a.md")).toBe("specs/a.mdattached");
+    expect(tagOf("specs/b.md")).toBe("specs/b.mdintent");
+    expect(tagOf("docs/c.md")).toBe("docs/c.mdattached");
+    expect(screen.getAllByText("specs/a.md")).toHaveLength(1);
+    expect(screen.queryByText("docs/gone.md")).not.toBeInTheDocument();
+  });
+
+  it("shows the 'Project context — attached specs (untrusted)' row with the trace's project-context tokens", () => {
+    current = {
+      ...TRACE,
+      prompt_assembly: { ...TRACE.prompt_assembly, specs: "<untrusted>path: specs/a.md</untrusted>", prompt_tokens: { specs: 999 } },
+      project_context: { tokens: 321, clone_sha: null, docs: [] },
+    };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Project context — attached specs (untrusted)")).toBeInTheDocument();
+    expect(screen.getByText("321 tokens")).toBeInTheDocument();
+    expect(screen.queryByText("999 tokens")).not.toBeInTheDocument();
+    // expands to the full injected text
+    fireEvent.click(screen.getByText("Project context — attached specs (untrusted)"));
+    expect(screen.getByText("<untrusted>path: specs/a.md</untrusted>")).toBeInTheDocument();
+  });
+
+  it("omits the row for a trace without project context (stored before this feature)", () => {
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.queryByText("Project context — attached specs (untrusted)")).not.toBeInTheDocument();
+  });
+
   it("switches to the live log tab", () => {
     renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
     fireEvent.click(screen.getByText("log"));

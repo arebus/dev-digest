@@ -1,24 +1,92 @@
 {
   "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
+  "page": {
+    "subtitle": "Markdown documents from the repository clone that agents can read as grounding context."
+  },
+  "selectRepo": {
+    "title": "Select a repository",
+    "body": "Pick a repository to see its project documents."
+  },
+  "loadError": {
+    "title": "Couldn’t load project documents"
+  },
+  "notCloned": {
+    "title": "Repository not cloned yet",
+    "body": "Project documents are read from the local clone. Resync the repository to create it."
+  },
   "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+    "title": "No documents found",
+    "body": "No markdown file matches the search globs:"
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "category": {
+    "specs": "specs",
+    "docs": "docs",
+    "insights": "insights"
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "list": {
+    "heading": "Documents",
+    "filterPlaceholder": "Filter by name or path…",
+    "noMatch": "No document matches the filter.",
+    "truncated": "Showing the first {count} documents; more matched your globs.",
+    "tokens": "≈ {count} tokens"
+  },
+  "preview": {
+    "select": "Select a document to preview it.",
+    "loading": "Loading document…",
+    "loadError": "Couldn’t load this document.",
+    "usedBy": "{count, plural, one {Used by # agent} other {Used by # agents}}",
+    "tokens": "≈ {count} tokens"
+  },
+  "footer": {
+    "indexed": "Indexed: {files, number} files · ≈ {tokens, number} tokens total",
+    "indexedAgo": "Indexed: {files, number} files · ≈ {tokens, number} tokens total · last {ago}",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "refreshFailed": "Refresh failed: {message}"
+  },
+  "ago": {
+    "justNow": "just now",
+    "minutes": "{count}m ago",
+    "hours": "{count}h ago",
+    "days": "{count}d ago"
+  },
+  "picker": {
+    "heading": "Project context",
+    "filterPlaceholder": "Filter documents…",
+    "attachedOf": "{attached} of {total} attached",
+    "attachedCount": "{count} attached",
+    "dragHandle": "Drag to reorder {name}",
+    "preview": "Preview",
+    "previewLabel": "Preview {name}",
+    "previewClose": "Close",
+    "previewLoading": "Loading document…",
+    "previewError": "Couldn’t load this document.",
+    "notFound": "Not found in repo",
+    "detach": "Detach",
+    "detachLabel": "Detach {name}",
+    "rowTokens": "≈ {count} tokens",
+    "total": "≈ {count} tokens",
+    "injectedNote": "Injected as an untrusted block (## Project context) into every run.",
+    "noDocs": "No documents found in this repository.",
+    "noMatch": "No document matches the filter.",
+    "inheritedHeading": "Inherited from skills",
+    "inheritedFrom": "skill {name}",
+    "saveFailed": "Couldn’t save the attachments. Your last change was reverted.",
+    "warning": {
+      "doc": "{path} is about {tokens} tokens, over the per-document cap of {cap} tokens: only its first {cap} tokens will be sent, the rest is cut.",
+      "run": "The attached documents total about {total} tokens, over the per-run cap of {cap} tokens: documents from position {position} on will be skipped ({paths})."
+    }
+  },
+  "agentTab": {
+    "hint": "Order matters — earlier documents appear earlier in the assembled `## Project context` block. Toggle to attach.",
+    "noRepo": "Select a repository to attach project documents.",
+    "notCloned": "This repository is not cloned yet, so documents cannot be attached.",
+    "loadError": "Couldn’t load project documents.",
+    "chunkNote": "This agent uses the {strategy} strategy: the attached documents are sent with every chunk, so the real prompt cost grows with the number of chunks."
+  },
+  "skillTab": {
+    "heading": "Project context to use",
+    "hint": "Any agent using this skill inherits these documents.",
+    "serializesAs": "Serializes as"
   }
 }

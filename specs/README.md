@@ -1,0 +1,20 @@
+# specs
+
+Only specs that touch **several modules** (for example client + server + mcp) live here.
+A spec for a single module belongs in that module's `specs/` folder (`client/specs`,
+`server/specs`, `reviewer-core/specs`, `mcp/specs`).
+
+Specs are written by the `spec-creator` agent ([`.claude/agents/spec-creator.md`](../.claude/agents/spec-creator.md)),
+which also holds the template and the EARS rules.
+
+## Conventions
+- File: `YYYY-MM-DD-short-name.md`, flat (no subfolders).
+- First lines: `Spec ID: SPEC-YYYY-MM-DD-short-name`, `Status: draft | approved | implemented`, `Supersedes:`, `Modules:`.
+- A spec is `approved` only after the user's explicit approval. An old spec is never rewritten:
+  a new one says what it supersedes and the old one gets `Status: superseded by SPEC-…`.
+- Each affected package's `specs/README.md` also links to the cross-module spec.
+
+## Index
+- [SPEC-2026-12-03-project-context — Project Context](2026-12-03-project-context.md): attach repo markdown docs to agents and skills per repo, token counts at selection time, untrusted injection into reviews, full text in the run trace.
+- [SPEC-2026-12-03-onboarding-tour — Onboarding Tour](2026-12-03-onboarding-tour.md): per-repo tour (architecture, critical paths, run locally, reading path, first tasks), hybrid repo-intel + LLM generation, honest skeleton fallback, stale by sha, deep link and Markdown share.
+- [SPEC-2026-12-04-pr-brief — PR Brief](2026-12-04-pr-brief.md): one-call model brief on the Overview tab (summary, Brief risks, Review focus) over precomputed facts with no diff code, path and line validation, SHA-tied cache with stale flag, navigation to Files changed.

@@ -11,4 +11,10 @@ export const s = {
     whiteSpace: "pre-wrap",
     lineHeight: 1.55,
   } satisfies CSSProperties,
+  columns: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+    gap: 24,
+    alignItems: "start",
+  } satisfies CSSProperties,
 } as const;

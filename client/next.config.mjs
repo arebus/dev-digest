@@ -32,6 +32,15 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // vendor/shared is written NodeNext-style (`./contracts/x.js` for x.ts). Type-only imports
+  // never reached webpack, but value imports (zod schemas, default constants) do.
+  webpack(config) {
+    config.resolve.extensionAlias = {
+      ...config.resolve.extensionAlias,
+      ".js": [".ts", ".tsx", ".js"],
+    };
+    return config;
+  },
   env: {
     NEXT_PUBLIC_API_BASE: API_BASE,
   },

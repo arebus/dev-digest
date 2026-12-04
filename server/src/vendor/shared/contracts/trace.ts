@@ -74,6 +74,25 @@ export const RunStats = z.object({
 });
 export type RunStats = z.infer<typeof RunStats>;
 
+export const ProjectContextDocStatus = z.enum(['injected', 'truncated', 'missing', 'skipped_budget', 'empty']);
+export type ProjectContextDocStatus = z.infer<typeof ProjectContextDocStatus>;
+
+export const ProjectContextTraceDoc = z.object({
+  path: z.string(),
+  source: z.object({ kind: z.enum(['agent', 'skill']), name: z.string() }),
+  tokens: z.number().int(),
+  status: ProjectContextDocStatus,
+});
+export type ProjectContextTraceDoc = z.infer<typeof ProjectContextTraceDoc>;
+
+/** Project Context attached to a run. `tokens` = sum over injected + truncated docs. */
+export const ProjectContextTrace = z.object({
+  tokens: z.number().int(),
+  clone_sha: z.string().nullable(),
+  docs: z.array(ProjectContextTraceDoc),
+});
+export type ProjectContextTrace = z.infer<typeof ProjectContextTrace>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -90,6 +109,7 @@ export const RunTrace = z.object({
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
+  project_context: ProjectContextTrace.optional(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

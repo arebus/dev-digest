@@ -12,6 +12,9 @@ import repoIntel from './repo-intel/routes.js';
 import conventions from './conventions/routes.js';
 import intent from './intent/routes.js';
 import blast from './blast/routes.js';
+import contextDocs from './context-docs/routes.js';
+import onboarding from './onboarding/routes.js';
+import brief from './brief/routes.js';
 
 /**
  * Module registry. Each feature module is a Fastify plugin in
@@ -40,4 +43,7 @@ export const modules: Record<string, FastifyPluginAsync> = {
   conventions,
   intent,
   blast,
+  contextDocs,
+  onboarding,
+  brief,
 };

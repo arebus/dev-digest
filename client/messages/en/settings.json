@@ -121,5 +121,24 @@
     "exportFailed": "Export failed",
     "importSuccess": "Imported {agents} agents, {skills} skills",
     "importFailed": "Import failed — check the bundle JSON"
+  },
+  "projectContext": {
+    "title": "Project Context",
+    "body": "Which markdown documents of a repository clone agents can read, and how many tokens they may add to a review run. Applies to every repository of this workspace.",
+    "globsLabel": "Search globs",
+    "globsHint": "Repository-relative globs; each must end with .md (up to 10).",
+    "globAria": "Search glob {n}",
+    "removeGlob": "Remove glob {n}",
+    "addGlob": "Add glob",
+    "maxDocLabel": "Per-document token cap",
+    "maxDocHint": "A longer document is cut to this size (500–20,000).",
+    "maxRunLabel": "Per-run token cap",
+    "maxRunHint": "Documents beyond this total are skipped (1,000–50,000).",
+    "defaultValue": "Default: {value}",
+    "notInteger": "Must be a whole number",
+    "save": "Save",
+    "saving": "Saving…",
+    "reset": "Reset to defaults",
+    "saved": "Saved"
   }
 }

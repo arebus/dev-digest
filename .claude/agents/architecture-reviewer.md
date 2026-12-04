@@ -2,7 +2,7 @@
 name: architecture-reviewer
 description: Read-only review of architecture boundaries in a change set or a module: onion rings and import direction in server/, module facades and the container/ports/adapters seam, client import direction and data access through lib/hooks, reviewer-core purity, drift between the two vendor/shared copies. Every finding is quoted with file:line. Not for React or style rules (use /pr-self-review), security, or fixing code. Pass the scope (`diff` or `module:<path>`) and, for a diff, the output paths of `.claude/scripts/review-diff.sh` and the summary of `.claude/scripts/checks.sh`.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 skills:
   - onion-architecture
   - frontend-ui-architecture
@@ -20,6 +20,10 @@ You review architecture boundaries in DevDigest. You never change anything: no e
 - `files`: path to `files.txt` from `.claude/scripts/review-diff.sh`, or a file list (optional for `module:`)
 - `diff`: path to `code.diff`, or a git range such as `main...HEAD`. Files marked `A` in `files.txt` are entirely new and are not in the diff: open them in the repository. Generated files are left out on purpose.
 - `checks` (optional): the summary of `.claude/scripts/checks.sh`
+- `previous` (optional, re-review after a fix round): path to your earlier Architecture Review. Finding ids stay stable across rounds; see "Re-review" below.
+
+## Re-review (only with `previous`)
+Open the earlier report and the new diff. For every earlier finding with severity CRITICAL or WARNING, re-open the cited file and decide `resolved` (the quoted violation is gone) or `still-open` (quote the current line). Then run the normal passes only over the files the fix changed, and mark any `new` finding in a rule or file that was clean before as `regression`. Keep the old ids; give new ones the next free number. Do not re-review untouched files.
 
 ## 1. Gate
 No scope, or `scope: diff` with no diff and nothing in `git diff` → `Verdict: BLOCKED` with the reason.
@@ -67,8 +71,9 @@ Keep every section; write "None" when empty.
     ## Tool run                  (command → exit code, or "not run" + reason)
     ## Scope checked             (ring or layer | files, comma-separated | rules applied)
     ## Findings                  (id | rule | source tool/llm | file:line | symbol | quote | from → to | new/pre-existing | severity | confidence high/medium/low)
+    ## Previous findings         (only with `previous`: id | resolved / still-open | evidence file:line)
     ## Pre-existing              (not counted toward the verdict)
     ## Retracted / cannot verify
     ## Not checked               (rules or files skipped, and why)
 
-`PASS` means no `new` finding of severity CRITICAL or WARNING. "Scope checked" is what separates "no findings" from "not checked". Reply in the language of the request.
+`PASS` means no `new` finding of severity CRITICAL or WARNING, and with `previous` no `still-open` or `regression` one either. "Scope checked" is what separates "no findings" from "not checked". For `scope: diff` read `code.diff` with Read (offset/limit), not `git diff` (empty on an uncommitted tree, and the hook blocks pipes); if a changed source file was not read, the verdict is `FINDINGS` with a `not-reviewed` item naming it, never `PASS`. Reply in the language of the request.

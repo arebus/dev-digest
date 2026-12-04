@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
 import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
-import { formatSeconds } from "../../helpers";
+import { formatSeconds, specsReadWithSource } from "../../helpers";
 import { formatCost, formatTokens } from "../../../../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
@@ -20,6 +20,7 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
   const t = useTranslations("runs");
   const stats = trace.stats;
   const pt = trace.prompt_assembly.prompt_tokens;
+  const specsRead = specsReadWithSource(trace);
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -39,12 +40,17 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           </Row>
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
-              {trace.specs_read.length === 0 ? (
+              {specsRead.length === 0 ? (
                 <span style={s.specsNone}>{t("trace.config.none")}</span>
               ) : (
-                trace.specs_read.map((sp, i) => (
-                  <span key={i} className="mono" style={s.spec}>
-                    {sp}
+                specsRead.map((sp) => (
+                  <span key={sp.path} style={s.specItem}>
+                    <span className="mono" style={s.spec}>
+                      {sp.path}
+                    </span>
+                    <Badge color="var(--text-muted)">
+                      {sp.source === "attached" ? t("trace.config.specsAttached") : t("trace.config.specsIntent")}
+                    </Badge>
                   </span>
                 ))
               )}
@@ -87,7 +93,7 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           <PromptBlock label={t("trace.prompt.repoMap")} text={trace.prompt_assembly.repo_map} tokens={pt?.repo_map} color={PROMPT_COLORS.repoMap} />
         )}
         {trace.prompt_assembly.specs != null && (
-          <PromptBlock label={t("trace.prompt.specs")} text={trace.prompt_assembly.specs} tokens={pt?.specs} color={PROMPT_COLORS.specs} />
+          <PromptBlock label={t("trace.prompt.specs")} text={trace.prompt_assembly.specs} tokens={trace.project_context?.tokens ?? pt?.specs} color={PROMPT_COLORS.specs} />
         )}
         {trace.prompt_assembly.callers != null && (
           <PromptBlock label={t("trace.prompt.callers")} text={trace.prompt_assembly.callers} tokens={pt?.callers} color={PROMPT_COLORS.callers} />
