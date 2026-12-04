@@ -4,9 +4,10 @@ import type { PullRow } from '../../db/rows.js';
 import { NotFoundError } from '../../platform/errors.js';
 import type { PinoLike } from '../../platform/run-logger.js';
 import { toBlastRadius } from './helpers.js';
+import type { BlastFacade } from './types.js';
 
 /** The impact map of a PR, read from the repo-intel facade. No model call. */
-export class BlastService {
+export class BlastService implements BlastFacade {
   constructor(private container: Container) {}
 
   async getForPull(workspaceId: string, prId: string, logger?: PinoLike): Promise<BlastRadius> {

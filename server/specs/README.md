@@ -14,3 +14,4 @@ so specs load only when relevant.
 - [07 — Blast radius](07-blast-radius.md): a PR's changed symbols, their callers and affected endpoints and crons, on the Overview tab and in MCP.
 - [SPEC-2026-12-03-project-context — Project Context (cross-module)](../../specs/2026-12-03-project-context.md): context-docs module, attachment tables, prompt injection and trace.
 - [SPEC-2026-12-03-onboarding-tour — Onboarding Tour (cross-module)](../../specs/2026-12-03-onboarding-tour.md): onboarding module, hybrid generation over the repo-intel facade, skeleton fallback, stored tour and staleness.
+- [SPEC-2026-12-04-pr-brief — PR Brief (cross-module)](../../specs/2026-12-04-pr-brief.md): brief module, GET/POST /pulls/:id/brief, one `risk_brief` call with input budget and no patches, output path/line validation, pr_brief cache with SHA.

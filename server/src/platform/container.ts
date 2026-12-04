@@ -31,6 +31,8 @@ import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import type { PrIntentFacade } from '../modules/intent/types.js';
 import { IntentService } from '../modules/intent/service.js';
+import type { BlastFacade } from '../modules/blast/types.js';
+import { BlastService } from '../modules/blast/service.js';
 import type { ContextDocsFacade } from '../modules/context-docs/types.js';
 import { ContextDocsService } from '../modules/context-docs/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -56,6 +58,8 @@ export interface ContainerOverrides {
   repoIntel?: RepoIntel;
   /** PR intent facade — tests can inject a fake. */
   prIntent?: PrIntentFacade;
+  /** Blast radius facade — tests can inject a fake. */
+  blast?: BlastFacade;
   /** Project Context facade — tests can inject a fake. */
   contextDocs?: ContextDocsFacade;
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
@@ -86,6 +90,7 @@ export class Container {
   private _reposRepo?: RepoRepository;
   private _repoIntel?: RepoIntel;
   private _prIntent?: PrIntentFacade;
+  private _blast?: BlastFacade;
   private _contextDocs?: ContextDocsFacade;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -146,6 +151,13 @@ export class Container {
     if (this.overrides.prIntent) return this.overrides.prIntent;
     this._prIntent ??= new IntentService(this);
     return this._prIntent;
+  }
+
+  /** Blast radius of a PR (repo-intel facade + index state). */
+  get blast(): BlastFacade {
+    if (this.overrides.blast) return this.overrides.blast;
+    this._blast ??= new BlastService(this);
+    return this._blast;
   }
 
   /** Project Context (document list, attachments, run injection). One instance: it owns the token cache. */

@@ -238,6 +238,10 @@ export const PrFile = z.object({
   additions: z.number().int(),
   deletions: z.number().int(),
   patch: z.string().nullish(),
+  /** GitHub's file status; absent on stored files. */
+  status: z
+    .enum(['added', 'removed', 'modified', 'renamed', 'copied', 'changed', 'unchanged'])
+    .optional(),
 });
 export type PrFile = z.infer<typeof PrFile>;
 

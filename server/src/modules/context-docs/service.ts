@@ -25,6 +25,7 @@ import {
   resolveContextDocsSettings,
 } from './helpers.js';
 import type {
+  AttachedDocs,
   ContextDocsFacade,
   ContextDocsSettings,
   ContextDocsStore,
@@ -177,6 +178,22 @@ export class ContextDocsService implements ContextDocsFacade {
       cloneSha = null;
     }
     return { bodies: plan.bodies, trace: { ...plan.trace, clone_sha: cloneSha }, logLines };
+  }
+
+  async attachedForRepo(
+    workspaceId: string,
+    repo: { id: string; clonePath: string | null },
+  ): Promise<AttachedDocs> {
+    const paths = await this.store.attachedPaths(workspaceId, repo.id);
+    const clonePath = repo.clonePath;
+    if (!clonePath || !(await isDirectory(clonePath))) {
+      return { cloneOk: false, docs: paths.map((path) => ({ path, text: null })) };
+    }
+    const docs: AttachedDocs['docs'] = [];
+    for (const path of paths) {
+      docs.push({ path, text: await readContainedFile(clonePath, path, { maxBytes: MAX_DOC_BYTES, strictUtf8: true }) });
+    }
+    return { cloneOk: true, docs };
   }
 
   // ---- internals -----------------------------------------------------------

@@ -32,6 +32,9 @@ interface DiffTabProps {
   headSha: string;
   order: DiffOrder;
   onOrderChange: (order: DiffOrder) => void;
+  /** Deep link target from the URL (`?file=&line=`), e.g. from the PR brief. */
+  focusFile?: string | null;
+  focusLine?: number | null;
 }
 
 export function DiffTab({
@@ -42,8 +45,17 @@ export function DiffTab({
   headSha,
   order,
   onOrderChange,
+  focusFile = null,
+  focusLine = null,
 }: DiffTabProps) {
   const t = useTranslations("prReview");
+  const tb = useTranslations("brief");
+  // A click anywhere in the diff means the reader took over: drop the highlight.
+  const [dismissed, setDismissed] = React.useState(false);
+  React.useEffect(() => setDismissed(false), [focusFile, focusLine]);
+  const fileMissing = !!focusFile && !files.some((f) => f.path === focusFile);
+  const focus =
+    focusFile && !fileMissing && !dismissed ? { file: focusFile, line: focusLine } : undefined;
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
   // Comments start hidden so the diff is clean by default — toggle to reveal.
@@ -82,7 +94,7 @@ export function DiffTab({
   };
 
   return (
-    <section>
+    <section onClick={() => setDismissed(true)}>
       <SectionLabel
         icon="Code"
         right={
@@ -106,11 +118,16 @@ export function DiffTab({
           {t("smartDiff.summary", { count: files.length, ...totals })}
         </span>
       </SectionLabel>
+      {fileMissing && (
+        <div role="status" style={s.notInDiff}>
+          {tb("notInDiff")}
+        </div>
+      )}
       <FindingSlotContext.Provider value={slotContext}>
         {order === "smart" && groups ? (
-          <DiffGroups groups={groups} commenting={commenting} findings={findings} />
+          <DiffGroups groups={groups} commenting={commenting} findings={findings} focus={focus} />
         ) : (
-          <DiffViewer files={files} commenting={commenting} findings={findings} />
+          <DiffViewer files={files} commenting={commenting} findings={findings} focus={focus} />
         )}
       </FindingSlotContext.Provider>
     </section>

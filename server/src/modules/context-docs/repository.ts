@@ -114,6 +114,28 @@ export class ContextDocsRepository implements ContextDocsStore {
     return new Map(rows.map((r) => [r.path, Number(r.n)]));
   }
 
+  /** Distinct paths attached to enabled agents (directly or via a linked enabled skill), by path. */
+  async attachedPaths(workspaceId: string, repoId: string): Promise<string[]> {
+    const result = await this.db.execute(sql`
+      select distinct path from (
+        select acd.path as path
+          from ${t.agentContextDocs} acd
+          join ${t.agents} a on a.id = acd.agent_id
+         where acd.repo_id = ${repoId} and a.workspace_id = ${workspaceId} and a.enabled = true
+        union all
+        select scd.path as path
+          from ${t.skillContextDocs} scd
+          join ${t.skills} s on s.id = scd.skill_id and s.enabled = true
+          join ${t.agentSkills} ags on ags.skill_id = s.id
+          join ${t.agents} a on a.id = ags.agent_id
+         where scd.repo_id = ${repoId} and a.workspace_id = ${workspaceId} and a.enabled = true
+      ) u
+      order by path
+    `);
+    const rows = (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as { path: string }[];
+    return rows.map((r) => r.path);
+  }
+
   async settingsRows(workspaceId: string): Promise<{ key: string; value: unknown }[]> {
     const rows = await this.db
       .select({ key: t.settings.key, value: t.settings.value })

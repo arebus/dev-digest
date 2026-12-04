@@ -36,3 +36,14 @@ export function parsePatch(patch: string | null | undefined): Line[] {
   }
   return out;
 }
+
+/** Where the diff should scroll to: a file (and optionally a new-side line). */
+export interface DiffFocus {
+  file: string;
+  line: number | null;
+}
+
+/** Index of the rendered line whose new-side number is `line`, or -1 when it is not rendered. */
+export function findRenderedNewLine(lines: Line[], line: number): number {
+  return lines.findIndex((l) => l.kind !== "hunk" && l.kind !== "del" && l.newNo === line);
+}

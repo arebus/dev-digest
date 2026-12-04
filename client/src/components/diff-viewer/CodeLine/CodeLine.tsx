@@ -53,6 +53,7 @@ export function CodeLine({
         role: "group",
         "aria-label": t("diffViewer.lineLabel", { line: ln.newNo ?? "" }),
       })}
+      data-new-line={ln.newNo ?? undefined}
       style={cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

@@ -42,6 +42,10 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-03 — A query-level `retry` function overrides the test `QueryClient`'s `retry: false`, so error-state tests wait ~1 s per retry: retry only network errors and treat HTTP errors (409 `repo_not_ready`) as final (`lib/hooks/context-docs.ts`).
 - 2026-11-30 — The PR page scrolls in an inner container, so a headless `captureBeyondViewport` screenshot comes out blank; use a tall viewport plus `scrollIntoView()`. `agent-browser` is not installed locally, but headless Chrome over CDP from Node 22 works (`pulls/[number]/page.tsx`).
 
+- 2026-12-04 — jsdom has no `Element.prototype.scrollIntoView`: assign a `vi.fn()` in the test and call `el.scrollIntoView?.()` in code; `spy.mock.contexts` gives the element the call was made on (`components/diff-viewer/FileCard/FileCard.test.tsx`).
+- 2026-12-04 — vitest's path filter does not match directories containing brackets such as `[repoId]`; pass a plain substring (`vitest run OverviewTab`) instead of the path.
+- 2026-12-04 — `@devdigest/ui` `Skeleton` takes no `aria-label`: wrap it in `<div role="status" aria-label=…>`; `RunCostBadge` reads the `prReview` namespace, so a test that renders `BriefMeta` needs both `brief` and `prReview` messages (`PrBriefCard/_components/BriefMeta`).
+- 2026-12-04 — Never put a clickable child (file link) inside a `role="button"` disclosure row such as `BriefRisks`: the click toggles the row and nests buttons — render links in a sibling block (`PrBriefCard/_components/BriefRisks/BriefRisks.tsx`).
 - 2026-12-03 — `apiFetch` wraps network failures in `ApiError` with status 0 (code `network_error`), so a "retry only non-ApiError" rule never retries a real network failure — check `status === 0` if a retry is wanted (`lib/hooks/onboarding.ts` · `retryNetworkOnly`).
 - 2026-12-03 — A `MermaidDiagram` click test must `await act(async () => {})` after the SVG appears: the `ok` state commit attaches the delegated click listener and `waitFor` on the DOM can return before it (`components/mermaid-diagram/MermaidDiagram.test.tsx`).
 - 2026-12-03 — next-intl `t()` does not take a ReactNode value; to style part of a message use `t.rich` with a tag such as `<name>{repo}</name>` (`tour/_components/OnboardingTourView`).
@@ -82,6 +86,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-03 — Project Context UI
 - Added the retry-vs-test-client gotcha. Spec: `specs/2026-12-03-project-context.md`.
+
+### 2026-12-04 — PR Brief UI (plan `specs/2026-12-04-pr-brief.plan.md`)
+- Added jsdom `scrollIntoView`, bracket-path vitest filter, `Skeleton`/`RunCostBadge` test notes and the no-clickable-child-in-disclosure-row rule.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

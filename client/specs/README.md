@@ -7,3 +7,4 @@ so specs load only when relevant.
 ## Index
 - [SPEC-2026-12-03-project-context — Project Context (cross-module)](../../specs/2026-12-03-project-context.md): Project Context page, agent and skill Context tabs, token counts, trace drawer section.
 - [SPEC-2026-12-03-onboarding-tour — Onboarding Tour (cross-module)](../../specs/2026-12-03-onboarding-tour.md): Onboarding Tour page, mermaid diagram, skeleton and stale banners, Share split button.
+- [SPEC-2026-12-04-pr-brief — PR Brief (cross-module)](../../specs/2026-12-04-pr-brief.md): PR Brief card on Overview, Brief risks, Review focus, stale badge, verdict banner, deep link to file and line on Files changed.

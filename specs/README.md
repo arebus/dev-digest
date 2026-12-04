@@ -17,3 +17,4 @@ which also holds the template and the EARS rules.
 ## Index
 - [SPEC-2026-12-03-project-context — Project Context](2026-12-03-project-context.md): attach repo markdown docs to agents and skills per repo, token counts at selection time, untrusted injection into reviews, full text in the run trace.
 - [SPEC-2026-12-03-onboarding-tour — Onboarding Tour](2026-12-03-onboarding-tour.md): per-repo tour (architecture, critical paths, run locally, reading path, first tasks), hybrid repo-intel + LLM generation, honest skeleton fallback, stale by sha, deep link and Markdown share.
+- [SPEC-2026-12-04-pr-brief — PR Brief](2026-12-04-pr-brief.md): one-call model brief on the Overview tab (summary, Brief risks, Review focus) over precomputed facts with no diff code, path and line validation, SHA-tied cache with stale flag, navigation to Files changed.

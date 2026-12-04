@@ -9,7 +9,7 @@ import { Icon, SEV } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { AUTO_EXPAND_MAX_LINES } from "../constants";
-import { parsePatch, type Line } from "../helpers";
+import { findRenderedNewLine, parsePatch, type Line } from "../helpers";
 import {
   buildThreads,
   keysForLine,
@@ -49,16 +49,37 @@ export function FileCard({
   file,
   commenting,
   findings,
+  focused,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  /** Set when a deep link points at this file: opens it, highlights it, scrolls to it. */
+  focused?: { line: number | null };
 }) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    !!focused || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+  const cardRef = React.useRef<HTMLDivElement | null>(null);
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+  const focusLine = focused ? focused.line : undefined;
+  const isFocused = !!focused;
+
+  // After mount (or when the target changes): open, then scroll to the target
+  // line if it is rendered, else to the top of the card.
+  React.useEffect(() => {
+    if (!isFocused) return;
+    setOpen(true);
+    const root = cardRef.current;
+    if (!root) return;
+    const target =
+      focusLine != null && findRenderedNewLine(lines, focusLine) >= 0
+        ? root.querySelector<HTMLElement>(`[data-new-line="${focusLine}"]`)
+        : null;
+    (target ?? root).scrollIntoView?.({ block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocused, focusLine]);
   const renderedKeys = React.useMemo(() => new Set(lines.flatMap(keysForLine)), [lines]);
 
   // Group this file's comments into threads, then split into ones we can anchor
@@ -84,7 +105,7 @@ export function FileCard({
     : 0;
 
   return (
-    <div style={s.fileCard}>
+    <div ref={cardRef} style={isFocused ? { ...s.fileCard, ...s.fileCardFocused } : s.fileCard}>
       <div {...disclosureProps(open, () => setOpen((o) => !o))} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />

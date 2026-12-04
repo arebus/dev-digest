@@ -67,4 +67,15 @@ describe("DiffGroups", () => {
     fireEvent.click(headers[3]!);
     expect(screen.getByText("pnpm-lock.yaml")).toBeInTheDocument();
   });
+
+  it("opens a collapsed role group that holds the focus file", () => {
+    Element.prototype.scrollIntoView = () => {};
+    render(
+      <NextIntlClientProvider locale="en" messages={{ shell, prReview }}>
+        <DiffGroups groups={GROUPS} focus={{ file: "README.md", line: null }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("README.md")).toBeInTheDocument();
+    expect(screen.queryByText("pnpm-lock.yaml")).not.toBeInTheDocument();
+  });
 });

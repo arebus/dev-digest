@@ -77,7 +77,18 @@ export default function PRDetailPage() {
     else sp.set(key, val);
     router.replace(`/repos/${repoId}/pulls/${number}${sp.toString() ? `?${sp.toString()}` : ""}`);
   };
+  const setParams = (updates: Record<string, string | null>) => {
+    const sp = new URLSearchParams(search.toString());
+    for (const [key, val] of Object.entries(updates)) {
+      if (val == null) sp.delete(key);
+      else sp.set(key, val);
+    }
+    router.replace(`/repos/${repoId}/pulls/${number}${sp.toString() ? `?${sp.toString()}` : ""}`);
+  };
   const setTab = (t: string) => setParam("tab", t);
+  // Deep link into Files changed (from the PR brief's review focus).
+  const openDiffAt = (file: string, line?: number) =>
+    setParams({ tab: "diff", file, line: line != null ? String(line) : null });
 
   // Reviews come newest-first; each is its own run (grouped into accordions).
   const runs = reviews ?? [];
@@ -153,6 +164,8 @@ export default function PRDetailPage() {
             repoId={repoId}
             repoFullName={repoFullName}
             headSha={pr.head_sha}
+            files={pr.files}
+            onNavigate={openDiffAt}
           />
         )}
 
@@ -190,6 +203,8 @@ export default function PRDetailPage() {
             headSha={pr.head_sha}
             order={parseDiffOrder(search.get("order"))}
             onOrderChange={(o) => setParam("order", diffOrderParam(o))}
+            focusFile={search.get("file")}
+            focusLine={Number(search.get("line")) || null}
           />
         )}
       </div>

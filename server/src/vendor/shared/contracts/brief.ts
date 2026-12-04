@@ -160,10 +160,59 @@ export const SmartDiff = z.object({
 export type SmartDiff = z.infer<typeof SmartDiff>;
 
 // ---- Composed PR Brief (pr_brief.json) ----
+export const ReviewFocusItem = z.object({
+  file: z.string(),
+  line: z.number().int().min(1),
+  reason: z.string(),
+});
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
+/** An input the brief could not fully use. */
+export const BriefInputKind = z.enum([
+  'title',
+  'description',
+  'linked_issue',
+  'intent',
+  'blast',
+  'diff_stats',
+  'specs',
+  'clone',
+]);
+export type BriefInputKind = z.infer<typeof BriefInputKind>;
+
+export const BriefInputStatus = z.enum(['missing', 'outdated', 'degraded', 'truncated']);
+export type BriefInputStatus = z.infer<typeof BriefInputStatus>;
+
+export const BriefMissingInput = z.object({
+  input: BriefInputKind,
+  status: BriefInputStatus,
+  /** Blast `BlastDegradedReason`, `github_unavailable`, a spec path, etc. */
+  reason: z.string().nullable(),
+});
+export type BriefMissingInput = z.infer<typeof BriefMissingInput>;
+
 export const PrBrief = z.object({
-  intent: Intent,
-  blast: BlastRadius,
+  summary: z.string(),
   risks: Risks,
-  history: PrHistory,
+  review_focus: z.array(ReviewFocusItem),
+  head_sha: z.string(),
+  /** ISO timestamp. */
+  generated_at: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  cost_usd: z.number().nullable(),
+  missing_inputs: z.array(BriefMissingInput),
+  intent: Intent.optional(),
+  blast: BlastRadius.optional(),
+  history: PrHistory.optional(),
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+export const PrBriefResponse = z.object({
+  brief: PrBrief.nullable(),
+  stale: z.boolean(),
+  current_head_sha: z.string(),
+});
+export type PrBriefResponse = z.infer<typeof PrBriefResponse>;

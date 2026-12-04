@@ -54,6 +54,21 @@ export interface ContextDocsFacade {
   getSkillDocs(workspaceId: string, skillId: string, repoId: string): Promise<SkillContextDocs>;
   setSkillDocs(workspaceId: string, skillId: string, repoId: string, paths: string[]): Promise<SkillContextDocs>;
   resolveForRun(input: ResolveForRunInput): Promise<ResolvedRunContext>;
+  /**
+   * Union of the documents attached to the workspace's enabled agents (directly or
+   * through a linked, enabled skill) for one repo, by path, read from the clone.
+   */
+  attachedForRepo(
+    workspaceId: string,
+    repo: { id: string; clonePath: string | null },
+  ): Promise<AttachedDocs>;
+}
+
+export interface AttachedDocs {
+  /** False when the repo has no usable clone: no file was read. */
+  cloneOk: boolean;
+  /** Ordered by path; `text` is null when the file is missing or unreadable. */
+  docs: { path: string; text: string | null }[];
 }
 
 export type DocOwnerKind = 'agent' | 'skill';
@@ -70,5 +85,7 @@ export interface ContextDocsStore {
   replacePaths(kind: DocOwnerKind, ownerId: string, repoId: string, workspaceId: string, paths: string[]): Promise<void>;
   inheritedForAgent(agentId: string, repoId: string): Promise<InheritedDocs[]>;
   usedByCounts(workspaceId: string, repoId: string): Promise<Map<string, number>>;
+  /** Distinct paths attached to enabled agents of the workspace for the repo, ordered by path. */
+  attachedPaths(workspaceId: string, repoId: string): Promise<string[]>;
   settingsRows(workspaceId: string): Promise<{ key: string; value: unknown }[]>;
 }

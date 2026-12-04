@@ -5,3 +5,4 @@ export { DiffViewer } from "./DiffViewer";
 export { DiffGroups, type DiffGroup } from "./DiffGroups";
 export type { DiffCommentApi } from "./comments";
 export type { DiffFindingApi } from "./findings";
+export type { DiffFocus } from "./helpers";
