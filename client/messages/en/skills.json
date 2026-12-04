@@ -99,7 +99,8 @@
     "tabs": {
       "config": "Config",
       "preview": "Preview",
-      "versioning": "Versioning"
+      "versioning": "Versioning",
+      "context": "Context"
     },
     "config": {
       "save": "Save",

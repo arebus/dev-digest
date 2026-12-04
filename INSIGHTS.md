@@ -22,8 +22,15 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-26 — Agent files added to `.claude/agents/` are not callable right away (`Agent type '…' not found`); they appeared later in the same session — don't smoke-test a new agent in the turn that creates it.
 - 2026-11-27 — `checks.sh main` on a branch stacked on unmerged commits reports their boundary violations as new (e.g. `conventions/helpers.ts` → `repository.ts`) — run it with the default base `HEAD` to judge only the working-tree change (`.claude/scripts/checks.sh`).
 
+- 2026-12-03 — The `implementer-guard` hook rejects `pnpm add` ("installing or changing dependencies is not allowed"), so a plan's dependency step blocks the server track — install the dependency from the main session before wave 1, and note `pnpm add` exits non-zero with `ERR_PNPM_IGNORED_BUILDS` even when the package was added (`.claude/hooks/implementer-guard.sh`).
+
+- 2026-12-04 — `/sdd-run` on an already-dirty tree: snapshot `git diff --name-only` plus untracked files into the run dir before wave 0 and diff against it for boundary checks; `review-diff.sh` still lists the old dirty files (174 files for a 122-file feature), so tell reviewers which baseline files to ignore (`.claude/sdd-runs/<plan>/baseline-files.txt`).
+- 2026-12-04 — A track can legitimately break a test outside every track glob (`server/test/contracts.test.ts` imported the removed `Onboarding` schema): put contract-consumer tests in the contract track's boundaries when the plan replaces a schema (`.claude/skills/sdd-run/SKILL.md`).
+
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
+
+- 2026-12-03 — `syntax error near unexpected token ';;'` in a `#!/bin/sh` script — cause: a one-line `case … in pat) … ;; esac` inside `$( … )` is rejected by macOS `sh` (bash in POSIX mode) — fix: use `if [ "${f#prefix}" != "$f" ]` there (`.claude/scripts/checks.sh`, cache-key block).
 
 ## Session Notes
 <!-- ### YYYY-MM-DD — task, then 1–3 bullets of what was added. -->
@@ -34,6 +41,12 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 ### 2026-11-26 — test-writer, architecture-reviewer, plan-verifier, doc-writer agents
 - Added two dependency-cruiser traps and the delay before new agents become callable.
 
+### 2026-12-03 — First live `/sdd-run` (Project Context)
+- Parallel contract/server/client tracks stayed inside their boundaries; added the dependency-install hook trap.
+
+### 2026-12-03 — SDD workflow audit: scoped checks.sh, implementer fix mode, security-reviewer
+- Added the `case`-in-`$()` shell error. Not logged: the checks.sh flags and cache, they are documented in `.claude/README.md`.
+
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->
-- [ ] 2026-11-26 — Do the new agents behave and do their frontmatter hooks block live? Smoke tests not run yet — look at: `.claude/agents/`, `.claude/hooks/*-guard.sh`.
+- [ ] 2026-11-26 — Do the new agents behave and do their frontmatter hooks block live? Smoke tests not run yet (also `security-reviewer`, and `implementer` with `mode: fix`, added 2026-12-03; and the `/sdd-run` skill with parallel `track`s, `previous` re-review and Sonnet reviewers, added 2026-12-03 — first live run should confirm that parallel implementers stay inside their `boundaries`) — look at: `.claude/agents/`, `.claude/hooks/*-guard.sh`.

@@ -1,6 +1,6 @@
 import type { IconName } from "@devdigest/ui";
 
-export type PanelTab = "config" | "preview" | "versioning";
+export type PanelTab = "config" | "context" | "preview" | "versioning";
 
 export interface TabDef {
   key: PanelTab;
@@ -11,6 +11,7 @@ export interface TabDef {
 /** Stats arrives later; add it here (and a tab body) when it exists. */
 export const TABS: TabDef[] = [
   { key: "config", labelKey: "detail.tabs.config", icon: "Settings" },
+  { key: "context", labelKey: "detail.tabs.context", icon: "FileText" },
   { key: "preview", labelKey: "detail.tabs.preview", icon: "Eye" },
   { key: "versioning", labelKey: "detail.tabs.versioning", icon: "History" },
 ];

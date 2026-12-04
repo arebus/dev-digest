@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import type { Provider, ProjectContextTrace, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
 import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
@@ -19,6 +19,14 @@ export class RunCancelledError extends Error {
     super('Run cancelled');
     this.name = 'RunCancelledError';
   }
+}
+
+/** Intent-layer specs plus the attached documents that were sent, each path once. */
+function specsRead(intentSpecs: string[], pc: ProjectContextTrace | undefined): string[] {
+  const attached = (pc?.docs ?? [])
+    .filter((d) => d.status === 'injected' || d.status === 'truncated')
+    .map((d) => d.path);
+  return [...new Set([...intentSpecs, ...attached])];
 }
 
 /** Minimal structured logger (pino-compatible: (obj, msg)) for runtime logs. */
@@ -168,6 +176,8 @@ export class ReviewRunExecutor {
 
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
     let promptLog: PromptLog | undefined;
+    // Set once resolution ran, so a failure trace can still record what was sent.
+    let projectContext: ProjectContextTrace | undefined;
 
     try {
       // Resolve the agent's LLM provider. (container.llm throws if the provider
@@ -202,6 +212,25 @@ export class ReviewRunExecutor {
       const linkedSkills = await this.agents.linkedSkills(agent.id);
       const skillBlocks = formatSkillBlocks(linkedSkills);
       if (skillBlocks.length > 0) runLog.info(`skills: ${skillBlocks.length} enabled skill(s) attached`);
+
+      // Project Context: documents attached to this agent (and its enabled
+      // skills) for this PR's repository, resolved ONCE for the whole run. Best-
+      // effort: a failure sends no project context (info line, not an error).
+      let projectBodies: string[] = [];
+      try {
+        const pc = await this.container.contextDocs.resolveForRun({
+          workspaceId,
+          repo: { id: repo.id, owner: repo.owner, name: repo.name, clonePath: repo.clonePath },
+          agentId: agent.id,
+          agentName: agent.name,
+          changedPaths: diff.files.map((f) => f.path),
+        });
+        for (const line of pc.logLines) runLog.info(line);
+        projectBodies = pc.bodies;
+        if (pc.trace) projectContext = pc.trace;
+      } catch (err) {
+        runLog.info(`project context: skipped — ${(err as Error).message}; reviewing without it`);
+      }
 
       const task = taskLine(pull) + rankNote;
 
@@ -245,6 +274,9 @@ export class ReviewRunExecutor {
         ...(repoMap ? { repoMap } : {}),
         // Enabled linked skills, in link order; omitted when none.
         ...(skillBlocks.length > 0 ? { skills: skillBlocks } : {}),
+        // Attached project documents (bodies; the engine wraps each as an
+        // untrusted block). Omitted when none → prompt identical to before.
+        ...(projectBodies.length > 0 ? { specs: projectBodies } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -354,7 +386,8 @@ export class ReviewRunExecutor {
         ],
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: intent?.specsRead ?? [],
+        specs_read: specsRead(intent?.specsRead ?? [], projectContext),
+        ...(projectContext ? { project_context: projectContext } : {}),
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -383,7 +416,10 @@ export class ReviewRunExecutor {
         })
         .catch(() => undefined);
       await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start))
+        .saveRunTrace(
+          runId,
+          this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, projectContext),
+        )
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
@@ -514,6 +550,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     grounding: string,
     durationMs = 0,
+    projectContext?: ProjectContextTrace,
   ): RunTrace {
     return {
       config: {
@@ -530,6 +567,7 @@ export class ReviewRunExecutor {
       raw_output: '',
       memory_pulled: [],
       specs_read: [],
+      ...(projectContext ? { project_context: projectContext } : {}),
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }

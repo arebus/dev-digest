@@ -10,7 +10,8 @@ import {
   PrHistory,
   SmartDiff,
   Conformance,
-  Onboarding,
+  OnboardingTour,
+  OnboardingTourResponse,
   EvalRun,
   MemoryItem,
   RunTrace,
@@ -156,11 +157,38 @@ describe('AI contracts parse fixtures', () => {
         completeness_pct: 80,
       }),
     ).not.toThrow();
+    const tour = {
+      mode: 'full',
+      status_reasons: [],
+      generated_at: '2026-12-03T00:00:00.000Z',
+      commit_sha: 'abc123',
+      index_sha: 'abc123',
+      files_indexed: 42,
+      model: { provider: 'openai', model: 'gpt-4.1' },
+      architecture: { body: '# Arch', diagram: 'graph TD; A-->B', note: null },
+      critical_paths: { items: [{ path: 'src/a.ts', reason: 'entry' }], note: null },
+      run_steps: { items: [{ command: 'pnpm dev' }], note: null },
+      reading_path: { items: [{ path: 'README.md', why: '' }], note: null },
+      first_tasks: {
+        items: [{ title: 'T', why: 'w', files: ['src/a.ts'], difficulty: 'easy' }],
+        note: null,
+      },
+    };
+    expect(OnboardingTour.parse(tour)).toEqual(tour);
     expect(() =>
-      Onboarding.parse({
-        sections: [{ kind: 'architecture', title: 'T', body: 'b', links: [] }],
+      OnboardingTourResponse.parse({
+        tour,
+        readiness: {
+          cloned: true,
+          index_status: 'full',
+          files_indexed: 42,
+          index_sha: 'abc123',
+          stale: false,
+          model: { provider: 'openai', model: 'gpt-4.1' },
+        },
       }),
     ).not.toThrow();
+    expect(OnboardingTour.safeParse({ ...tour, mode: 'bogus' }).success).toBe(false);
     expect(() =>
       EvalRun.parse({
         recall: 0.82,

@@ -1,17 +1,94 @@
 {
   "title": "Onboarding Tour",
-  "sections": "Sections",
-  "sectionCount": "{count} sections",
-  "regenerate": "Regenerate",
-  "regenerating": "Regenerating…",
-  "unknownError": "Unknown error",
-  "generate": {
-    "title": "Generate onboarding tour",
-    "body": "DevDigest indexes the repo and specs, then writes a 5-section guided tour: overview, architecture, key modules, getting started, and conventions & gotchas.",
-    "cta": "Generate onboarding tour",
-    "generating": "Generating…"
+  "header": {
+    "title": "Onboarding for <name>{repo}</name>",
+    "subtitle": "Generated from index of {files, number} files at {sha} · generated {ago}"
+  },
+  "ago": {
+    "justNow": "just now",
+    "minutes": "{count}m ago",
+    "hours": "{count}h ago",
+    "days": "{count}d ago"
+  },
+  "selectRepo": {
+    "title": "Select a repository",
+    "body": "Pick a repository in the sidebar to see its onboarding tour."
   },
   "loadError": {
     "title": "Couldn’t load the onboarding tour"
+  },
+  "notCloned": {
+    "title": "Repository not cloned yet",
+    "body": "The tour is built from the local clone. Clone the repository first, then generate the tour."
+  },
+  "empty": {
+    "title": "No onboarding tour yet",
+    "body": "DevDigest builds a five-section guided tour from the repository index: architecture, critical paths, how to run it, a reading path and first tasks."
+  },
+  "generate": {
+    "cta": "Generate tour ({model})",
+    "generating": "Generating…"
+  },
+  "regenerate": "Regenerate",
+  "regenerating": "Regenerating…",
+  "progress": "Regenerating the tour, the current one stays visible until it finishes.",
+  "errors": {
+    "inProgress": "A generation for this repository is already in progress. Try again in a moment.",
+    "notReady": "The repository is not ready: clone it first.",
+    "rateLimited": "Too many generation requests. Wait a minute and try again.",
+    "server": "The server could not generate the tour: {message}",
+    "network": "Could not reach the DevDigest engine. Is the API running?"
+  },
+  "reasons": {
+    "flag_off": "Repository indexing is turned off.",
+    "index_missing": "The repository has no index yet.",
+    "index_partial": "The repository index is only partial.",
+    "index_failed": "The repository index failed or is degraded.",
+    "llm_not_configured": "No model or API key is configured for the Onboarding Tour.",
+    "llm_failed": "The model call failed or timed out.",
+    "llm_invalid_output": "The model returned output that could not be used."
+  },
+  "banners": {
+    "skeleton": "This tour is a skeleton, built without the model or index. Reasons:",
+    "resync": "Resync repository",
+    "resyncing": "Resyncing…",
+    "fallback": "The regeneration fell back to a skeleton. Reasons:",
+    "fallbackKept": "The previous tour from {ago} is shown.",
+    "stale": "Index has moved since this tour was generated ({oldSha} → {newSha})"
+  },
+  "onThisPage": "ON THIS PAGE",
+  "sections": {
+    "architecture": "Architecture overview",
+    "critical": "Critical paths",
+    "run": "How to run locally",
+    "reading": "Guided reading path",
+    "tasks": "First tasks"
+  },
+  "section": {
+    "collapse": "Collapse {title}",
+    "expand": "Expand {title}"
+  },
+  "diagram": {
+    "fallback": "The diagram could not be rendered. Showing its source instead."
+  },
+  "open": "Open",
+  "openLabel": "Open {path} on GitHub",
+  "copy": "Copy",
+  "copyLabel": "Copy command {n}",
+  "copied": "Copied",
+  "difficulty": {
+    "easy": "easy",
+    "medium": "medium"
+  },
+  "share": {
+    "copyLink": "Copy link",
+    "more": "More share options",
+    "copyMarkdown": "Copy as Markdown",
+    "downloadMarkdown": "Download Markdown"
+  },
+  "markdown": {
+    "title": "Onboarding for {repo}",
+    "commit": "Commit",
+    "generated": "Generated"
   }
 }

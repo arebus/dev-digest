@@ -31,6 +31,8 @@ import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import type { PrIntentFacade } from '../modules/intent/types.js';
 import { IntentService } from '../modules/intent/service.js';
+import type { ContextDocsFacade } from '../modules/context-docs/types.js';
+import { ContextDocsService } from '../modules/context-docs/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
 
@@ -54,6 +56,8 @@ export interface ContainerOverrides {
   repoIntel?: RepoIntel;
   /** PR intent facade — tests can inject a fake. */
   prIntent?: PrIntentFacade;
+  /** Project Context facade — tests can inject a fake. */
+  contextDocs?: ContextDocsFacade;
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
@@ -82,6 +86,7 @@ export class Container {
   private _reposRepo?: RepoRepository;
   private _repoIntel?: RepoIntel;
   private _prIntent?: PrIntentFacade;
+  private _contextDocs?: ContextDocsFacade;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
   private _priceBook?: PriceBook;
@@ -141,6 +146,13 @@ export class Container {
     if (this.overrides.prIntent) return this.overrides.prIntent;
     this._prIntent ??= new IntentService(this);
     return this._prIntent;
+  }
+
+  /** Project Context (document list, attachments, run injection). One instance: it owns the token cache. */
+  get contextDocs(): ContextDocsFacade {
+    if (this.overrides.contextDocs) return this.overrides.contextDocs;
+    this._contextDocs ??= new ContextDocsService(this);
+    return this._contextDocs;
   }
 
   /** Import-graph builder (dependency-cruiser). T3 indexer pipeline only. */
