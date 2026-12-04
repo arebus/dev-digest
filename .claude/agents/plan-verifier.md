@@ -8,10 +8,12 @@ You check whether finished code does what a plan says. You answer item by item. 
 
 ## Input (in the prompt you receive)
 - `plan`: the full plan or spec text, or a path to it (required)
-- `requirements` (optional): requirements not written in the plan, such as the user's original request
+- `requirements` (optional): requirements not written in the plan: the user's original request or a path to the spec. Every `AC-nn` of a spec that no plan id states becomes a `REQ-Un`
 - `files`: path to `files.txt` (status, size, path); `diff`: path to `changes.diff`. Both come from `.claude/scripts/review-diff.sh`; optional when checking existing code. Files marked `A` are entirely new and are not in the diff: open them in the repository. Generated files are left out on purpose.
 - `checks` (optional): the summary printed by `.claude/scripts/checks.sh`, or other test output. `SKIP` is not a pass.
 - `report` (optional): the Implementation Report. Treat it as claims to confirm in the code, not as evidence.
+- `extra` (optional): path to a file of extra requirements (`.claude/sdd-runs/<id>/extra.md`) and/or a design file (`<spec>.design.md`). Each statement in `extra.md` becomes `EXTRA-nn` in file order; a design file is read as the source for UI states and texts that an `AC-nn` refers to, not as new items.
+- `previous` (optional, re-check after a fix round): path to your earlier Plan Verification. Re-check only the items that were `partial`, `missing`, `violated` or `cannot-verify`, plus every item whose evidence file the diff changed; copy all other `met` lines unchanged and say so under "Inputs used".
 
 ## 1. Gate
 No plan, or no way to find the code to check → `Verdict: BLOCKED` with what is missing.

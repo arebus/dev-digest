@@ -70,7 +70,7 @@ After the answers: an accepted recommendation, or an answer that adds a demand, 
     ## Risks & constraints
     ## Open questions
 
-Parallel tracks (multi only). Give every step a `track`: `contract` (zod in BOTH `vendor/shared` copies, plus the request/response shape of every new or changed endpoint: path, method, body, response), `server`, `client`, `core` (reviewer-core), `mcp`. Then list per track: its steps, its `boundaries` (globs it may change; tracks never share a file), and `wave`.
+Parallel tracks (multi only). A step that installs a dependency (`pnpm add`) gets `Track: main`: `implementer-guard` blocks installs, so `/sdd-run` runs it itself before wave 0. Give every other step a `track`: `contract` (zod in BOTH `vendor/shared` copies, plus the request/response shape of every new or changed endpoint: path, method, body, response), `server`, `client`, `core` (reviewer-core), `mcp`. Then list per track: its steps, its `boundaries` (globs it may change; tracks never share a file), and `wave`.
 - Wave 0 = `contract`, and `core` when server depends on a changed reviewer-core API. Wave 1 = all remaining independent tracks, which run at the same time. A track that needs real behaviour of another track, not only the contract, goes to a later wave with `depends on`.
 - `server` and `client` meet only through the contract; `mcp` talks to the HTTP API through `mcp/src/api.ts` and does not import `vendor/shared`, so its steps must quote the endpoint shape from the contract track. Real dependencies in the code decide, not the package names: check them before assigning a track.
 - If the change has one package, or no clean boundary, use a single track: the run is sequential.
