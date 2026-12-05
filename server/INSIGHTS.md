@@ -32,6 +32,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-30 — `repoIntel.getBlastRadius` answers a `partial` index with `degraded: false`, and its ripgrep fallback always says `no_data` — read `getIndexState` too when an incomplete index must be shown (`modules/blast/helpers.ts` · `degradedReason`).
 - 2026-11-30 — Blast limits differ from their names: `MAX_CALLERS_PER_SYMBOL` slices ALL callers to 20 on the persistent path, the fallback is uncapped, and `BFS_DEPTH` is not applied (direct callers only) (`modules/repo-intel/service.ts` · `tryPersistentBlast`).
 - 2026-11-30 — Index status `full` does not mean current: check `lastIndexedSha` from `GET /repos/:id/index-state` and resync before judging a blast map (`modules/repo-intel`).
+- 2026-12-03 — `POST /repos/:id/refresh` does NOT advance the clone's working tree; only `POST /repos/:id/resync` (`RepoIntelService.resyncRepo` → `git.sync`) does, and it also runs an incremental reindex — anything that must read fresh files from the clone calls resync (`modules/repo-intel/routes.ts`).
+- 2026-12-03 — `PromptLog` previews accept only trusted labels (`system_prompt|skill|system_template`), so spec/document text never goes into them; project-context logs carry paths and counts only (`modules/reviews/prompt-log.ts`, `modules/context-docs/service.ts` · `resolveForRun`).
+- 2026-12-04 — `PromptLogContext.feature` is a closed union (`review|intent|conventions|onboarding`), so the PR brief logs under `'intent'` — add `'brief'` to the union in `platform/prompt-log.ts` and switch `modules/brief/service.ts` · `logPrompt` when that file may be edited.
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -40,6 +43,10 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-23 — A per-route `bodyLimit` larger than Fastify's global 1MB works (skills import preview uses 2MB) (`modules/skills/routes.ts`).
 - 2026-11-26 — `OpenRouterProvider.completeStructured` ignores `req.timeoutMs` — wrap the call in `withTimeout` (`reviewer-core/src/llm/openrouter.ts`, `modules/intent/service.ts` · `askModel`).
 - 2026-11-30 — A rate-limit 429 comes back with error code `internal_error`; API clients must key on the HTTP status (`app.ts`).
+- 2026-12-03 — `@fastify/rate-limit` is not registered when `NODE_ENV=test`, so a 429 route test must build the app with `NODE_ENV=development` (an `.it` test, as `onboarding-routes.it.test.ts` does) (`app.ts`).
+- 2026-12-03 — Drizzle conditional upsert `onConflictDoUpdate({ target, set, setWhere }).returning()` returns `[]` when `setWhere` blocks the update — a cheap "not replaced" signal; this is how a `skeleton` tour never overwrites a stored `full` one (`modules/onboarding/repository.ts` · `saveRespectingFull`).
+- 2026-12-03 — `PromptSectionName`/`PromptSectionSource` in reviewer-core are closed unions, so a new standalone LLM feature has no own source label: onboarding logs under the `conventions` source until reviewer-core adds one (`reviewer-core/src/prompt-sections.ts`, `modules/onboarding/helpers.ts` · `describeTourSections`).
+- 2026-12-03 — `Provider` in `vendor/shared/contracts/knowledge.ts` is declared in the Agents section near the end; a schema that uses it must sit after it, or the zod object throws a TDZ ReferenceError at module load (`OnboardingModelRef`).
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -47,7 +54,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-11-19 — Migrations don't run on boot — `pnpm db:migrate` (dev.sh does it).
 - 2026-11-19 — `Could not find a working container runtime strategy` — cause: Docker is Rancher Desktop (socket `~/.rd/docker.sock`), yet `dockerAvailable()` still returns true so `*.it.test.ts` fail instead of skipping — fix: run with `DOCKER_HOST=unix://$HOME/.rd/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` (`test/helpers/pg.ts`).
 - 2026-11-19 — `pnpm db:generate` fails with `drizzle-kit: exec: node: not found` plus a pnpm "lockfile entries failed verification (minimumReleaseAge)" install error — cause: pnpm's pre-run install check, and nvm's node is not on the agent shell PATH — fix: prepend the nvm node `bin` to PATH and run `./node_modules/.bin/drizzle-kit generate` directly (bypasses the install check).
-- 2026-11-26 — `TypeError: Cannot read properties of undefined (reading 'skills')` in `test/skills.it.test.ts` (flaky, ~1 in 10 full `.it` runs, also on untouched code) — cause (from reading, not proven): `completeAgentRun` runs before `saveRunTrace`, so a test that waits for run status can read the trace too early (`modules/reviews/run-executor.ts` · `runOneAgent`).
+- 2026-11-26 — `TypeError: Cannot read properties of undefined (reading 'skills')` in `test/skills.it.test.ts` (flaky, ~1 in 10 full `.it` runs, also on untouched code) — cause (from reading, not proven): `completeAgentRun` runs before `saveRunTrace`, so a test that waits for run status can read the trace too early (`modules/reviews/run-executor.ts` · `runOneAgent`). 2026-12-04: it failed 2 of 3 full `checks.sh --changed` runs on a branch that did not touch reviews/skills, yet passed 4/4 alone and in the third full run — rerun before suspecting your change.
 - 2026-11-26 — Review integration tests use real secrets: since the intent step, `reviews.it`/`skills.it` would call GitHub and OpenRouter with local keys — run them with `HOME=<empty dir>` and empty `*_API_KEY`/`GITHUB_TOKEN`, keeping `DOCKER_HOST` built from the real HOME (`adapters/secrets/local.ts`).
 - 2026-11-30 — `Diff ready — 0 changed file(s)` followed by verdict `approve`, score 100 — cause: for a merged PR `git diff main...head` is empty, and the `pr_files` fallback is filled only by opening the PR (`GET /pulls/:id`), which MCP never does — fix: not fixed yet; open the PR in the web UI before running (`modules/reviews/diff-loader.ts` · `loadDiff`).
 
@@ -71,6 +78,12 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-11-30 — MCP support
 - Added boot reaping, boundaries, disabled-agent and 429 notes. Spec: `specs/06-mcp-support.md`.
+### 2026-12-03 — Project Context (plan `specs/2026-12-03-project-context.plan.md`)
+- Added the refresh-vs-resync clone semantics and the PromptLog trusted-labels rule.
+
+### 2026-12-04 — PR Brief (plan `specs/2026-12-04-pr-brief.plan.md`)
+- Added the closed `PromptLogContext.feature` union and the `skills.it` flake frequency under full `checks.sh` runs.
+
 ### 2026-11-30 — Blast radius
 - Added partial-index reporting, the real blast limits and the stale-`full`-index trap. Spec: `specs/07-blast-radius.md`.
 

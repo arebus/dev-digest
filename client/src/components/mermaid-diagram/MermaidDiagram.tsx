@@ -19,7 +19,19 @@ function looksLikeMermaid(src: string): boolean {
  * rendering — mermaid otherwise injects a "Syntax error" bomb graphic into the
  * DOM on bad input instead of throwing. Junk/unparseable input renders nothing.
  */
-export function MermaidDiagram({ chart }: { chart: string }) {
+export function MermaidDiagram({
+  chart,
+  onNodeClick,
+  fallback,
+}: {
+  chart: string;
+  /** Called with the trimmed label of a clicked node (SVG text delegation). */
+  onNodeClick?: (label: string) => void;
+  /** Rendered instead of nothing when the source is invalid or fails to render. */
+  fallback?: React.ReactNode;
+}) {
+  const onNodeClickRef = React.useRef(onNodeClick);
+  onNodeClickRef.current = onNodeClick;
   const ref = React.useRef<HTMLDivElement>(null);
   const [state, setState] = React.useState<"pending" | "ok" | "invalid">("pending");
 
@@ -34,7 +46,13 @@ export function MermaidDiagram({ chart }: { chart: string }) {
     (async () => {
       try {
         const mermaid = (await import("mermaid")).default;
-        mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "strict" });
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: "dark",
+          securityLevel: "strict",
+          htmlLabels: false,
+          flowchart: { htmlLabels: false },
+        });
         // parse first; suppressErrors → returns false (no throw, no DOM bomb).
         const valid = await mermaid.parse(src, { suppressErrors: true });
         if (cancelled) return;
@@ -55,8 +73,22 @@ export function MermaidDiagram({ chart }: { chart: string }) {
     };
   }, [chart]);
 
-  // Not a (valid) diagram → render nothing rather than a broken box.
-  if (state === "invalid") return null;
+  // One delegated click listener: closest SVG node group → its label text.
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || state !== "ok") return;
+    const handler = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      const node = target?.closest?.("g.node");
+      const label = node?.textContent?.trim();
+      if (label) onNodeClickRef.current?.(label);
+    };
+    el.addEventListener("click", handler);
+    return () => el.removeEventListener("click", handler);
+  }, [state]);
+
+  // Not a (valid) diagram → the caller's fallback, or nothing (no broken box).
+  if (state === "invalid") return <>{fallback ?? null}</>;
 
   return (
     <div

@@ -19,11 +19,13 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Reads & maintains per-module INSIGHTS.md (read at start, log only new learnings at end) |
+| [sdd-run](sdd-run/SKILL.md) | Shared | Manual-only. Runs the implementation half of SDD from an approved `.plan.md`: parallel `implementer` per package, `plan-verifier`, architecture and conditional security review, a fix loop of at most 2 rounds per reviewer; stops before commit |
 | [pr-self-review](pr-self-review/SKILL.md) | Shared | Manual-only pre-PR workflow: matches skills to the diff (all UI skills on `client/`, `onion-architecture` on `server/`), runs parallel `pr-skill-reviewer` subagents, writes a PASS/BLOCK verdict. A hook (`.claude/hooks/pr-gate.sh`) blocks `gh pr create`/`gh pr merge` without a fresh PASS. Does not stop merges made in the GitHub UI or from a plain terminal |
+| [workflow-retro](workflow-retro/SKILL.md) | Shared | Manual-only (`disable-model-invocation`, called by no skill or agent). Retrospective of a multi-agent run: tokens per model and agent, launch order and waves, timing (`scripts/collect.mjs` reads Claude Code transcripts; `deep` adds per-agent errors, hook blocks, repeated and shared reads), what was easy, hard, duplicated or missed, concrete edit proposals applied only on confirmation. Appends to `docs/retro/ledger.md` |
 
 ## Skill routing
 
-Which skills apply to which paths. The `planner` and `implementer` agents follow this table ([agents map](../README.md)). So do `test-writer` (the `client/**` and `server/**` rows), `architecture-reviewer` (read-only, over `client/**`, `server/**`, `vendor/shared` and `reviewer-core/**`) and `doc-writer` (`mermaid-diagram` only).
+Which skills apply to which paths. The `implementation-planner` and `implementer` agents follow this table ([agents map](../README.md)). So do `test-writer` (the `client/**` and `server/**` rows), `architecture-reviewer` (read-only, over `client/**`, `server/**`, `vendor/shared` and `reviewer-core/**`), `security-reviewer` (read-only, `security` skill over the whole diff) and `doc-writer` (`mermaid-diagram` only).
 
 | Paths | Always (`/pr-self-review` checks these) | When relevant |
 |---|---|---|
@@ -33,7 +35,7 @@ Which skills apply to which paths. The `planner` and `implementer` agents follow
 | `reviewer-core/**` | | `typescript-expert` |
 | anywhere | `engineering-insights` (READ at start) | `mermaid-diagram` (docs only) |
 
-`/pr-self-review` itself checks only the `client/**` and `server/**` rows. The `implementer` agent does not use `security` (separate review) or `pr-self-review` (manual only).
+`/pr-self-review` itself checks only the `client/**` and `server/**` rows. The `implementer` agent does not use `security` (the read-only `security-reviewer` agent does, as a separate review) or `pr-self-review` (manual only).
 
 ## What Are Skills?
 

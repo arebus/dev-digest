@@ -15,7 +15,7 @@ const MAX_DETAIL_ITEMS = 50;
 export interface PromptLogContext {
   /** One id per user action; ties the records to the run's Live Log. */
   correlationId: string;
-  feature: 'review' | 'intent' | 'conventions';
+  feature: 'review' | 'intent' | 'conventions' | 'onboarding';
   runId?: string;
   prId?: string;
   agentId?: string;

@@ -10,3 +10,5 @@ export * from "./skills";
 export * from "./conventions";
 export * from "./intent";
 export * from "./blast";
+export * from "./context-docs";
+export * from "./onboarding";

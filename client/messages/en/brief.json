@@ -1,19 +1,53 @@
 {
-  "block": {
-    "intent": "Intent",
-    "blast": "Blast radius",
-    "risks": "Risks",
-    "history": "PR history"
+  "title": "PR Brief",
+  "generate": "Generate brief",
+  "refresh": "Refresh",
+  "loadingLabel": "Generating the PR brief",
+  "empty": "No brief yet for this pull request.",
+  "risks": {
+    "title": "Brief risks",
+    "empty": "No notable risks flagged.",
+    "severity": {
+      "high": "High risk",
+      "medium": "Medium risk",
+      "low": "Low risk"
+    }
   },
-  "noRisks": "No notable risks flagged.",
-  "noHistory": "No prior PRs overlap these files.",
-  "overlap": "{count} overlap",
-  "unavailable": "Brief not available yet.",
-  "unavailableHint": "Run a review or open the PR to compute it.",
-  "why": {
-    "title": "git-why",
-    "blame": "blame",
-    "noHistory": "No history available for this line.",
-    "noCommits": "No commits found for this line."
-  }
+  "focus": {
+    "title": "Review focus — read these first",
+    "count": "{count} items",
+    "empty": "Nothing in particular to focus on."
+  },
+  "stale": "Outdated: brief for {briefSha}, PR is now at {currentSha}",
+  "meta": {
+    "generated": "Generated {time}",
+    "model": "Model {model}",
+    "tokens": "{tokensIn} in, {tokensOut} out"
+  },
+  "missing": {
+    "title": "Not available for this brief",
+    "line": "{label} ({status})",
+    "lineWithReason": "{label} ({status}): {reason}",
+    "input": {
+      "title": "PR title",
+      "description": "PR description",
+      "linked_issue": "Linked issue",
+      "intent": "Intent",
+      "blast": "Blast radius",
+      "diff_stats": "Diff stats",
+      "specs": "Specs",
+      "clone": "Local clone"
+    },
+    "status": {
+      "missing": "missing",
+      "outdated": "outdated",
+      "degraded": "partial",
+      "truncated": "truncated"
+    }
+  },
+  "loadError": "Couldn't load the brief.",
+  "generateError": "Couldn't generate the brief.",
+  "retry": "Retry",
+  "modelUnavailable": "No model is configured for the brief. Choose one in Settings.",
+  "notInDiff": "File not in this PR's diff"
 }

@@ -9,4 +9,12 @@ export const s = {
     letterSpacing: "normal",
     textTransform: "none",
   } satisfies CSSProperties,
+  notInDiff: {
+    marginBottom: 12,
+    padding: "8px 12px",
+    borderRadius: 6,
+    fontSize: 13,
+    color: "var(--warn)",
+    background: "var(--warn-bg)",
+  } satisfies CSSProperties,
 } as const;

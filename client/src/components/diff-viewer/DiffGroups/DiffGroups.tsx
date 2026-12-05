@@ -16,6 +16,7 @@ import {
   type DiffFindingApi,
 } from "../findings";
 import { FileCard } from "../FileCard";
+import { type DiffFocus } from "../helpers";
 import { s, chevronFor, groupSwatchFor } from "../styles";
 import { COLLAPSED_BY_DEFAULT, ROLE_MESSAGE_KEY, ROLE_SWATCH } from "./constants";
 
@@ -27,11 +28,16 @@ export interface DiffGroup {
 interface DiffGroupProps {
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  focus?: DiffFocus;
 }
 
-function GroupSection({ group, commenting, findings }: DiffGroupProps & { group: DiffGroup }) {
+function GroupSection({ group, commenting, findings, focus }: DiffGroupProps & { group: DiffGroup }) {
   const t = useTranslations("prReview");
-  const [open, setOpen] = React.useState(!COLLAPSED_BY_DEFAULT.has(group.role));
+  const holdsFocus = !!focus && group.files.some((f) => f.path === focus.file);
+  const [open, setOpen] = React.useState(holdsFocus || !COLLAPSED_BY_DEFAULT.has(group.role));
+  React.useEffect(() => {
+    if (holdsFocus) setOpen(true);
+  }, [holdsFocus, focus?.file]);
   const paths = group.files.map((f) => f.path);
   const flagged = findings ? countFilesWithOpenFindings(paths, findings.byFile) : 0;
   const worst = worstSeverity(openFindings(paths.flatMap((p) => findings?.byFile.get(p) ?? [])));
@@ -59,7 +65,13 @@ function GroupSection({ group, commenting, findings }: DiffGroupProps & { group:
       {open && (
         <div style={s.list}>
           {group.files.map((f) => (
-            <FileCard key={f.path} file={f} commenting={commenting} findings={findings} />
+            <FileCard
+              key={f.path}
+              file={f}
+              commenting={commenting}
+              findings={findings}
+              focused={focus?.file === f.path ? { line: focus.line } : undefined}
+            />
           ))}
         </div>
       )}
@@ -71,6 +83,7 @@ export function DiffGroups({
   groups,
   commenting,
   findings,
+  focus,
 }: DiffGroupProps & { groups: DiffGroup[] }) {
   return (
     <div style={s.list}>
@@ -80,6 +93,7 @@ export function DiffGroups({
           group={group}
           commenting={commenting}
           findings={findings}
+          focus={focus}
         />
       ))}
     </div>

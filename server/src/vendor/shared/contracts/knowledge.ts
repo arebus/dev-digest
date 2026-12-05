@@ -25,27 +25,6 @@ export const Conformance = z.object({
 });
 export type Conformance = z.infer<typeof Conformance>;
 
-// ---- Onboarding ----
-export const OnboardingLink = z.object({
-  label: z.string(),
-  path: z.string(),
-});
-export type OnboardingLink = z.infer<typeof OnboardingLink>;
-
-export const OnboardingSection = z.object({
-  kind: z.string(),
-  title: z.string(),
-  body: z.string(), // markdown
-  diagram: z.string().nullish(), // mermaid
-  links: z.array(OnboardingLink),
-});
-export type OnboardingSection = z.infer<typeof OnboardingSection>;
-
-export const Onboarding = z.object({
-  sections: z.array(OnboardingSection),
-});
-export type Onboarding = z.infer<typeof Onboarding>;
-
 // ---- Eval ----
 export const EvalPerTrace = z.object({
   name: z.string(),
@@ -232,6 +211,99 @@ export type ConventionExtractResult = z.infer<typeof ConventionExtractResult>;
 // custom baseURL) — used by the CI runner for cheap models (DeepSeek/GLM/MiniMax).
 export const Provider = z.enum(['openai', 'anthropic', 'openrouter']);
 export type Provider = z.infer<typeof Provider>;
+
+// ---- Onboarding tour ----
+// Placed after `Provider` (module-eval order: OnboardingModelRef uses it).
+export const OnboardingMode = z.enum(['full', 'skeleton']);
+export type OnboardingMode = z.infer<typeof OnboardingMode>;
+
+export const OnboardingStatusReason = z.enum([
+  'flag_off',
+  'index_missing',
+  'index_partial',
+  'index_failed',
+  'llm_not_configured',
+  'llm_failed',
+  'llm_invalid_output',
+]);
+export type OnboardingStatusReason = z.infer<typeof OnboardingStatusReason>;
+
+export const OnboardingModelRef = z.object({ provider: Provider, model: z.string() });
+export type OnboardingModelRef = z.infer<typeof OnboardingModelRef>;
+
+// English sentence written by the server, or null.
+export const OnboardingNote = z.string().nullable();
+export type OnboardingNote = z.infer<typeof OnboardingNote>;
+
+export const OnboardingArchitecture = z.object({
+  body: z.string(), // markdown
+  diagram: z.string().nullable(), // mermaid
+  note: OnboardingNote,
+});
+export type OnboardingArchitecture = z.infer<typeof OnboardingArchitecture>;
+
+// `reason` is '' when the LLM gave none or in skeleton mode.
+export const OnboardingCriticalPath = z.object({ path: z.string(), reason: z.string() });
+export type OnboardingCriticalPath = z.infer<typeof OnboardingCriticalPath>;
+
+export const OnboardingRunStep = z.object({ command: z.string() });
+export type OnboardingRunStep = z.infer<typeof OnboardingRunStep>;
+
+// `why` is '' when there is none.
+export const OnboardingReadingStep = z.object({ path: z.string(), why: z.string() });
+export type OnboardingReadingStep = z.infer<typeof OnboardingReadingStep>;
+
+export const OnboardingFirstTask = z.object({
+  title: z.string(),
+  why: z.string(),
+  files: z.array(z.string()).min(1).max(3),
+  difficulty: z.enum(['easy', 'medium']),
+});
+export type OnboardingFirstTask = z.infer<typeof OnboardingFirstTask>;
+
+export const OnboardingTour = z.object({
+  mode: OnboardingMode,
+  status_reasons: z.array(OnboardingStatusReason),
+  generated_at: z.string(), // ISO
+  commit_sha: z.string(),
+  index_sha: z.string(), // '' when there was no index
+  files_indexed: z.number().int(),
+  model: OnboardingModelRef.nullable(),
+  architecture: OnboardingArchitecture,
+  critical_paths: z.object({ items: z.array(OnboardingCriticalPath).max(8), note: OnboardingNote }),
+  run_steps: z.object({ items: z.array(OnboardingRunStep).max(10), note: OnboardingNote }),
+  reading_path: z.object({ items: z.array(OnboardingReadingStep).max(10), note: OnboardingNote }),
+  first_tasks: z.object({ items: z.array(OnboardingFirstTask).max(5), note: OnboardingNote }),
+});
+export type OnboardingTour = z.infer<typeof OnboardingTour>;
+
+export const OnboardingIndexStatus = z.enum(['full', 'partial', 'degraded', 'failed']);
+export type OnboardingIndexStatus = z.infer<typeof OnboardingIndexStatus>;
+
+export const OnboardingReadiness = z.object({
+  cloned: z.boolean(),
+  index_status: OnboardingIndexStatus,
+  files_indexed: z.number().int(),
+  index_sha: z.string(),
+  stale: z.boolean(),
+  model: OnboardingModelRef, // the model a generation would use now
+});
+export type OnboardingReadiness = z.infer<typeof OnboardingReadiness>;
+
+export const OnboardingTourResponse = z.object({
+  tour: OnboardingTour.nullable(),
+  readiness: OnboardingReadiness,
+});
+export type OnboardingTourResponse = z.infer<typeof OnboardingTourResponse>;
+
+export const OnboardingGenerateResponse = z.object({
+  tour: OnboardingTour,
+  attempt: z.object({
+    outcome: OnboardingMode,
+    status_reasons: z.array(OnboardingStatusReason),
+  }),
+});
+export type OnboardingGenerateResponse = z.infer<typeof OnboardingGenerateResponse>;
 
 // Review execution strategy (matches @devdigest/reviewer-core's ReviewStrategy):
 //  - single-pass: send the WHOLE diff in ONE model call (default)

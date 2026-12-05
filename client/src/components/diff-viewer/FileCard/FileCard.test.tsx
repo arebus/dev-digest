@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { SEV } from "@devdigest/ui";
@@ -64,5 +64,43 @@ describe("FileCard findings", () => {
     expect(screen.getByText("Anchored finding")).toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByText(SEV.WARNING.label)).not.toBeInTheDocument();
+  });
+});
+
+describe("FileCard focus", () => {
+  const BIG: PrFile = { ...FILE, additions: 5000, deletions: 0 };
+  const renderFocused = (focused: { line: number | null }) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={{ shell }}>
+        <FileCard file={BIG} focused={focused} />
+      </NextIntlClientProvider>,
+    );
+
+  it("opens a large file and scrolls to the target line", () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    renderFocused({ line: 3 });
+    expect(screen.getByText("const c = 3;")).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.contexts[0]).toHaveAttribute("data-new-line", "3");
+  });
+
+  it("scrolls to the card when the line is not rendered", () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    renderFocused({ line: 77 });
+    expect(spy.mock.contexts[0]).not.toHaveAttribute("data-new-line");
+  });
+
+  it("stays collapsed and does not scroll without focus", () => {
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    render(
+      <NextIntlClientProvider locale="en" messages={{ shell }}>
+        <FileCard file={BIG} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByText("const c = 3;")).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
   });
 });

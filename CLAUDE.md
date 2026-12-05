@@ -50,6 +50,7 @@ Starter template; milestones M1–M8 add features back (see README roadmap).
 
 ## Read when relevant (not auto-loaded — no @imports on purpose)
 - Overview + roadmap: `README.md` · Test strategy: `TESTING.md`
+- Cross-module specs: root `specs/` (single-module specs stay in `<pkg>/specs/`; written by `spec-creator`)
 - Package guides: `client/CLAUDE.md`, `server/CLAUDE.md`, `reviewer-core/CLAUDE.md`, `e2e/CLAUDE.md`, `mcp/CLAUDE.md`
 - Agent prompt rules: `docs/agent-prompts/README.md`
 - Each package has `docs/` (stable explanations), `specs/` (feature briefs), `INSIGHTS.md` (learned gotchas log)

@@ -6,11 +6,15 @@ import {
   BlastCaller,
   BlastRadius,
   PrBrief,
+  PrBriefResponse,
+  ReviewFocusItem,
+  PrFile,
   Risks,
   PrHistory,
   SmartDiff,
   Conformance,
-  Onboarding,
+  OnboardingTour,
+  OnboardingTourResponse,
   EvalRun,
   MemoryItem,
   RunTrace,
@@ -156,11 +160,38 @@ describe('AI contracts parse fixtures', () => {
         completeness_pct: 80,
       }),
     ).not.toThrow();
+    const tour = {
+      mode: 'full',
+      status_reasons: [],
+      generated_at: '2026-12-03T00:00:00.000Z',
+      commit_sha: 'abc123',
+      index_sha: 'abc123',
+      files_indexed: 42,
+      model: { provider: 'openai', model: 'gpt-4.1' },
+      architecture: { body: '# Arch', diagram: 'graph TD; A-->B', note: null },
+      critical_paths: { items: [{ path: 'src/a.ts', reason: 'entry' }], note: null },
+      run_steps: { items: [{ command: 'pnpm dev' }], note: null },
+      reading_path: { items: [{ path: 'README.md', why: '' }], note: null },
+      first_tasks: {
+        items: [{ title: 'T', why: 'w', files: ['src/a.ts'], difficulty: 'easy' }],
+        note: null,
+      },
+    };
+    expect(OnboardingTour.parse(tour)).toEqual(tour);
     expect(() =>
-      Onboarding.parse({
-        sections: [{ kind: 'architecture', title: 'T', body: 'b', links: [] }],
+      OnboardingTourResponse.parse({
+        tour,
+        readiness: {
+          cloned: true,
+          index_status: 'full',
+          files_indexed: 42,
+          index_sha: 'abc123',
+          stale: false,
+          model: { provider: 'openai', model: 'gpt-4.1' },
+        },
       }),
     ).not.toThrow();
+    expect(OnboardingTour.safeParse({ ...tour, mode: 'bogus' }).success).toBe(false);
     expect(() =>
       EvalRun.parse({
         recall: 0.82,
@@ -236,5 +267,62 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('PrBrief contract', () => {
+  const base = {
+    summary: 'Adds X',
+    risks: { risks: [] },
+    review_focus: [{ file: 'a.ts', line: 3, reason: 'core change' }],
+    head_sha: 'abc',
+    generated_at: '2026-12-04T00:00:00.000Z',
+    provider: 'openai',
+    model: 'gpt',
+    tokens_in: 1,
+    tokens_out: 2,
+    cost_usd: null,
+    missing_inputs: [{ input: 'blast', status: 'degraded', reason: 'flag_off' }],
+  };
+
+  it('parses a full brief', () => {
+    const full = {
+      ...base,
+      intent: { intent: 'x', in_scope: [], out_of_scope: [] },
+      blast: { changed_symbols: [], downstream: [], summary: '' },
+      history: { history: [] },
+    };
+    expect(PrBrief.parse(full)).toEqual(full);
+  });
+
+  it('parses a brief without intent/blast/history', () => {
+    expect(PrBrief.safeParse(base).success).toBe(true);
+  });
+
+  it('rejects the old shape without summary', () => {
+    const old = {
+      intent: { intent: 'x', in_scope: [], out_of_scope: [] },
+      blast: { changed_symbols: [], downstream: [], summary: '' },
+      risks: { risks: [] },
+      history: { history: [] },
+    };
+    expect(PrBrief.safeParse(old).success).toBe(false);
+  });
+
+  it('rejects a review focus item with line 0', () => {
+    expect(ReviewFocusItem.safeParse({ file: 'a.ts', line: 0, reason: 'r' }).success).toBe(false);
+  });
+
+  it('parses a response with brief null', () => {
+    expect(
+      PrBriefResponse.safeParse({ brief: null, stale: false, current_head_sha: 'abc' }).success,
+    ).toBe(true);
+  });
+
+  it('PrFile status is optional and closed', () => {
+    const f = { path: 'a.ts', additions: 1, deletions: 0 };
+    expect(PrFile.safeParse(f).success).toBe(true);
+    expect(PrFile.safeParse({ ...f, status: 'modified' }).success).toBe(true);
+    expect(PrFile.safeParse({ ...f, status: 'bogus' }).success).toBe(false);
   });
 });

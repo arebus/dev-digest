@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { PrFile, ReviewRecord, SmartDiff, SmartDiffRole } from "@devdigest/shared";
 import shell from "../../../../../../../../messages/en/shell.json";
 import prReview from "../../../../../../../../messages/en/prReview.json";
+import brief from "../../../../../../../../messages/en/brief.json";
 
 const api = vi.hoisted(() => ({
   reviews: [] as unknown[],
@@ -83,8 +84,8 @@ const REVIEW: ReviewRecord = {
 };
 
 const onOrderChange = vi.fn();
-const tab = (order: "smart" | "original") => (
-  <NextIntlClientProvider locale="en" messages={{ shell, prReview }}>
+const tab = (order: "smart" | "original", focus?: { file: string; line: number | null }) => (
+  <NextIntlClientProvider locale="en" messages={{ shell, prReview, brief }}>
     <DiffTab
       prId="pr1"
       files={FILES}
@@ -92,6 +93,8 @@ const tab = (order: "smart" | "original") => (
       headSha="abc"
       order={order}
       onOrderChange={onOrderChange}
+      focusFile={focus?.file}
+      focusLine={focus?.line}
     />
   </NextIntlClientProvider>
 );
@@ -100,7 +103,12 @@ const GROUP_NAME = /^(Core logic|Tests|Wiring|Docs|Boilerplate)/;
 const shownPaths = () =>
   screen.getAllByText((text) => PATHS.includes(text)).map((el) => el.textContent);
 
+const scrolled: Element[] = [];
 beforeEach(() => {
+  scrolled.length = 0;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this);
+  };
   api.reviews = [REVIEW];
   api.smartDiff = SMART;
 });
@@ -155,6 +163,41 @@ describe("DiffTab", () => {
     api.smartDiff = undefined;
     render(tab("smart"));
     expect(screen.queryByRole("button", { name: GROUP_NAME })).not.toBeInTheDocument();
+    expect(shownPaths()).toEqual(PATHS);
+  });
+
+  it("opens a collapsed group for the focus file and scrolls to the line (smart order)", () => {
+    render(tab("smart", { file: "README.md", line: 2 }));
+    expect(screen.getByText("README.md")).toBeInTheDocument();
+    expect(scrolled).toHaveLength(1);
+    expect(scrolled[0]).toHaveAttribute("data-new-line", "2");
+  });
+
+  it("scrolls to the focus line in original order too", () => {
+    render(tab("original", { file: "src/a.ts", line: 2 }));
+    expect(scrolled).toHaveLength(1);
+    expect(scrolled[0]).toHaveAttribute("data-new-line", "2");
+  });
+
+  it("scrolls to the card top when the line is not rendered", () => {
+    render(tab("original", { file: "src/a.ts", line: 99 }));
+    expect(scrolled).toHaveLength(1);
+    expect(scrolled[0]).not.toHaveAttribute("data-new-line");
+    expect(scrolled[0]).toContainElement(screen.getByText("src/a.ts", { selector: ".mono" }));
+  });
+
+  it("a click inside the diff drops the highlight", () => {
+    render(tab("original", { file: "src/a.ts", line: 2 }));
+    const card = scrolled[0]!.closest("div[style*='accent']") ?? scrolled[0]!;
+    expect(card.getAttribute("style")).toContain("var(--accent)");
+    fireEvent.click(screen.getByText("src/index.ts"));
+    expect(document.querySelector("div[style*='var(--accent)']")).toBeNull();
+  });
+
+  it("says so when the focus file is not in the diff", () => {
+    render(tab("original", { file: "nope.ts", line: 1 }));
+    expect(screen.getByText("File not in this PR's diff")).toBeInTheDocument();
+    expect(scrolled).toHaveLength(0);
     expect(shownPaths()).toEqual(PATHS);
   });
 });
