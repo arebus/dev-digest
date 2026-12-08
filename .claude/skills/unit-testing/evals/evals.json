@@ -1,0 +1,61 @@
+{
+  "skill_name": "unit-testing",
+  "evals": [
+    {
+      "id": 1,
+      "name": "run-summary-time-and-ids",
+      "prompt": "I added a helper for the review run header \u2014 it'll live at server/src/modules/reviews/run-summary.ts. Source is {FIXTURE_DIR}/run-summary.ts. Write the vitest unit tests for it (summarizeRun, formatAge, isStale). Don't touch the repo: put the test file at {OUTPUT_DIR}/run-summary.test.ts (it sits next to the source, so import from './run-summary.js').",
+      "expected_output": "A hermetic run-summary.test.ts that pins the clock for generatedAt / isStale, does not snapshot the summary (uuid + timestamp), restores timers after each test and comments every assertion.",
+      "files": [
+        "evals/fixtures/run-summary/run-summary.ts"
+      ],
+      "assertions": [
+        "Pins the clock with vi.useFakeTimers() + vi.setSystemTime(<fixed date>) for code that reads the current time (summarizeRun.generatedAt and/or isStale)",
+        "Restores real timers after each test (vi.useRealTimers() in afterEach)",
+        "Does not use toMatchSnapshot / toMatchInlineSnapshot",
+        "Asserts generatedAt equals the pinned instant (exact ISO string), not just 'is a string'",
+        "The random id is asserted loosely (expect.any(String) / uuid regex / toBeTypeOf), never compared to a fixed literal or snapshotted",
+        "Every expect(...) is immediately preceded by a comment line stating the expected behaviour",
+        "All tests pass when the file is run with vitest next to the fixture"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "finding-triage-llm",
+      "prompt": "new triage step for findings, goes to server/src/modules/triage/ (classify.ts + normalize.ts, both in {FIXTURE_DIR}). need unit tests for classifyFinding \u2014 happy path, low confidence, model blowing up, empty title. no db. write them to {OUTPUT_DIR}/classify.test.ts, imports should work as if the test is in server/src/modules/triage/ (so ./classify.js, ../../adapters/mocks.js etc). don't modify the repo.",
+      "expected_output": "classify.test.ts that drives the LLM through MockLLMProvider (or a fake LLMProvider object), runs the real normalizeTitle, checks the request via llm.calls, covers fallback paths, cleans up and comments every assertion.",
+      "files": [
+        "evals/fixtures/finding-triage/classify.ts",
+        "evals/fixtures/finding-triage/normalize.ts"
+      ],
+      "assertions": [
+        "Uses MockLLMProvider from ../../adapters/mocks.js as the LLM",
+        "Does not vi.mock an LLM SDK (openai, @anthropic-ai/sdk) and makes no real network call",
+        "Does not mock the module under test or its own helper (no vi.mock of ./normalize.js or ./classify.js)",
+        "Checks what was sent to the model (llm.calls or an equivalent recorded request: schemaName / model / messages)",
+        "Covers the error path where the model throws or the fixture is rejected, and expects source 'fallback'",
+        "Restores mocks after each test (vi.restoreAllMocks() or equivalent in afterEach) when any spy/mock is used",
+        "Every expect(...) is immediately preceded by a comment line stating the expected behaviour",
+        "All tests pass when the file is run with vitest next to the fixture"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "pr-labels-fetch-retry",
+      "prompt": "Can you write tests for our client-side labels fetcher? File is {FIXTURE_DIR}/pr-labels.ts (will be client/src/lib/pr-labels.ts). I care about: parsing, retry on 5xx with backoff, no retry on 4xx, giving up after retries. Vitest + jsdom like the rest of client/. Save as {OUTPUT_DIR}/pr-labels.test.ts, importing from './pr-labels'. Read-only on the repo please.",
+      "expected_output": "pr-labels.test.ts that fakes only fetch (stubGlobal/spyOn), drives backoff with fake timers instead of real waiting, does not mock parseLabels, unstubs globals and restores timers after each test, comments every assertion.",
+      "files": [
+        "evals/fixtures/pr-labels-fetch/pr-labels.ts"
+      ],
+      "assertions": [
+        "Fakes fetch at the boundary (vi.stubGlobal('fetch', \u2026) or vi.spyOn(globalThis, 'fetch')) and makes no real request",
+        "Does not mock parseLabels or the pr-labels module itself; parseLabels runs for real",
+        "Drives the retry backoff with fake timers (vi.useFakeTimers + advanceTimersByTime / runAllTimersAsync), not real waiting or a raised test timeout",
+        "afterEach restores globals and timers (vi.unstubAllGlobals() and/or vi.restoreAllMocks(), plus vi.useRealTimers())",
+        "Asserts the number of fetch calls for retry / no-retry cases",
+        "Every expect(...) is immediately preceded by a comment line stating the expected behaviour",
+        "All tests pass when the file is run with vitest next to the fixture"
+      ]
+    }
+  ]
+}
