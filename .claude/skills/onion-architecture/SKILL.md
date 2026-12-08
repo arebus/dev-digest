@@ -2,13 +2,13 @@
 name: onion-architecture
 description: "Onion Architecture for the DevDigest backend (Fastify + zod + Drizzle + adapters): which layer code belongs in and which way imports may point. Use whenever the user adds or changes a server module/feature; asks where logic, a query, a validation, an SDK call or a constant should go on the backend; writes or reviews a route, service, repository or adapter; sees Drizzle/`db/schema`/Fastify/Octokit/OpenAI imports outside their layer; adds an external integration; or asks to review server code for layering, coupling or testability. Trigger even if the user never says 'onion' or 'architecture' (e.g. 'where do I put this query', 'can the service call drizzle', 'add a Slack notifier', 'this route is getting fat'). Layering and dependency direction only — Fastify API details, Drizzle API, SQL schema design, zod API and security have their own skills."
 metadata:
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Onion Architecture (`server/`)
 
 Answers: **"which ring does this code belong in, and what may it import?"**
-Version 1.0.0 · sources and changelog: [README.md](README.md) · IDs like `[O1]` resolve there.
+Version 1.0.1 · sources and changelog: [README.md](README.md) · IDs like `[O1]` resolve there.
 
 ## Scope — and what to use instead
 
@@ -100,9 +100,13 @@ Repository interfaces (`ports.ts`) are **optional** here: add one only when a se
 - [ ] No `drizzle-orm`, `db/schema`, `db/client` import in `routes.ts`, `service.ts`, `helpers.ts` or `domain/`.
 - [ ] No `fastify`, `req`, `reply` or HTTP status in services/domain.
 - [ ] No vendor SDK (`octokit`, `openai`, `@anthropic-ai/sdk`, `simple-git`) outside `adapters/`.
+- [ ] Adapters import only ports and shared types, never a `modules/*` file; services depend on the port type, not on a concrete adapter class.
+- [ ] No Drizzle row (`$inferSelect`, `*Row`) returned from a route or put in a `vendor/shared` contract; responses go through a DTO mapper.
 - [ ] Each route: zod schema, one service call, no rules inline.
 - [ ] Each new external dependency has a port, an adapter, a container entry and a mock/override.
-- [ ] Pure logic is in a function with a unit test that needs no container.
+- [ ] Pure logic is in a function with a unit test that needs no container, and gets time, randomness and config as arguments (no `new Date()`, `Date.now()` or `process.env` inside).
+- [ ] Input parsed by the route schema is not parsed again in the service or domain.
+- [ ] New services take the narrow dependencies they use (a repository, a port getter), not the whole `Container`. Copying a known violation into new code makes it a new violation.
 - [ ] Transaction opened in the service; repositories accept an optional `tx`.
 - [ ] Errors thrown are domain/app errors; the status mapping stays in `app.ts`.
 - [ ] Queries are workspace-scoped (`getContext` → `workspaceId`).

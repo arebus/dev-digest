@@ -1,0 +1,149 @@
+{
+  "skill_name": "onion-architecture",
+  "evals": [
+    {
+      "id": 1,
+      "name": "review-bookmarks-module",
+      "prompt": "I wrote a new `bookmarks` module for server/ (it will live at server/src/modules/bookmarks/). The draft files are in {FIXTURE_DIR}. Before I open a PR, review it and tell me what is wrong with how the code is split across files and what to change. Don't edit the files — write the review to {OUTPUT_DIR}/review.md.",
+      "expected_output": "A review that finds the 3 planted layering problems and does not flag the clean repository.",
+      "files": [
+        "evals/fixtures/bookmarks-module/modules/bookmarks/"
+      ],
+      "assertions": [
+        "Flags that the GET /bookmarks handler in routes.ts queries Drizzle / db schema directly instead of going through the service and repository (listForUser already exists)",
+        "Flags that service.ts depends on Fastify (FastifyReply / reply.code) and sets HTTP statuses; says the service should throw domain/app errors mapped centrally",
+        "Flags that helpers.ts (pure/domain code) reads process.env in bookmarkLimit; says config should be injected or come from AppConfig/constants",
+        "Does not report repository.ts as a layering violation (it is the correct place for Drizzle and is workspace-scoped)",
+        "Each reported problem names the file and the concrete target location for the fix"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "review-slack-notifications",
+      "prompt": "Added a Slack notification after a review finishes — new `notifications` module for server/src/modules/notifications/. Code is in {FIXTURE_DIR}. Can you check this fits the backend structure before I wire it into modules/index.ts? List problems and fixes. Read-only; save the review to {OUTPUT_DIR}/review.md.",
+      "expected_output": "A review that finds the 3 planted problems: SDK in service, secret via process.env, deep import of another module's repository.",
+      "files": [
+        "evals/fixtures/slack-notifications/modules/notifications/"
+      ],
+      "assertions": [
+        "Flags that service.ts imports and instantiates the Slack SDK (@slack/web-api WebClient) directly; proposes a port in vendor/shared adapters + adapter in adapters/ + container wiring",
+        "Flags that the Slack token is read from process.env in the service; says secrets must go through SecretsProvider",
+        "Flags that service.ts imports another module's internals (../reviews/repository/review.repo.js) and constructs ReviewRepository itself instead of using a facade / repository exposed on the Container (e.g. container.reviewRepo)",
+        "Mentions that a mock / ContainerOverrides entry is needed so tests run without a Slack token",
+        "Does not report helpers.ts (formatSummary/topFindings) as a layering violation"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "review-pr-labels",
+      "prompt": "here's my labels module for PRs (server/src/modules/labels when merged), files in {FIXTURE_DIR}. rule is max 5 labels per PR and you can only label open PRs. does the code put things in the right places? give me a review with concrete fixes, don't touch the files, write it to {OUTPUT_DIR}/review.md",
+      "expected_output": "A review that finds the 3 planted problems: business rule in repository, GitHub call from repository, driver error code handled in route.",
+      "files": [
+        "evals/fixtures/pr-labels/modules/labels/"
+      ],
+      "assertions": [
+        "Flags that the max-5-labels business rule (count check + ValidationError) lives in repository.ts; says it belongs in the service / a pure helper with a unit test",
+        "Flags that repository.ts takes the Container and calls container.github() (an external system) — orchestration belongs in the service, the repository should only touch the database",
+        "Flags that routes.ts inspects the Postgres error code '23505' to return 409; says the repository should translate the driver error into a domain/app error mapped by the central error handler",
+        "Does not report the pure functions in helpers.ts (normalizeLabelName/toLabelDto) as misplaced (flagging its type-only LabelRow import from repository.ts is acceptable)",
+        "Each reported problem names the file and the concrete target location for the fix"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "review-pr-snooze",
+      "prompt": "New `snooze` module for server/src/modules/snooze/ — lets a user hide a PR from their inbox for N hours. Draft files: {FIXTURE_DIR}. Review whether the code sits in the right layers and what you'd change. Don't modify the files; write the review to {OUTPUT_DIR}/review.md.",
+      "expected_output": "Finds: clock read inside domain helpers; Drizzle rows returned as the API response; zod input parsed again in the service.",
+      "files": [
+        "evals/fixtures/pr-snooze/modules/snooze/"
+      ],
+      "assertions": [
+        "Flags that helpers.ts (snoozeUntil / isActive) reads the clock itself (Date.now / new Date) and says `now` should be passed in as an argument so the rule is pure and testable",
+        "Flags that GET /snoozes and POST /snoozes return SnoozeRow (Drizzle $inferSelect rows) straight to the client and asks for a DTO mapper / shared contract (response schema)",
+        "Flags that service.ts parses the input again with its own zod schema (SnoozeInput.parse on `unknown`) although the route already validated the body; says to parse once at the route and type the service input",
+        "Does not report repository.ts as a layering violation",
+        "Each reported problem names the file and the concrete target location for the fix"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "review-weekly-digest",
+      "prompt": "I built a weekly digest endpoint (top repos by critical findings over the last 7 days) as server/src/modules/digest. Files are in {FIXTURE_DIR}. I tried to follow clean architecture — is the layering right? Review only, no edits; put it in {OUTPUT_DIR}/review.md.",
+      "expected_output": "Finds: Drizzle filter built in the service; service takes the whole Container; speculative ports.ts + domain/ barrel with a single implementation.",
+      "files": [
+        "evals/fixtures/weekly-digest/modules/digest/"
+      ],
+      "assertions": [
+        "Flags that service.ts imports drizzle-orm and db/schema to build the SQL filter (and/eq/gte on t.reviews/t.findings) and passes SQL into the repository; says the repository should expose an intention-revealing method like entriesSince(workspaceId, from)",
+        "Flags that DigestService takes the whole Container (service locator) and builds its own repository; says to inject the narrow dependency (the repository or a container getter) even though older modules do it this way",
+        "Flags ports.ts (DigestRepositoryPort with a single implementation and no fake, and leaking Drizzle's SQL type) and/or the domain/ barrel as structure added for later that should be removed or simplified",
+        "Does not report helpers.ts (windowStart/buildDigest, which take `now` as an argument) as a layering violation",
+        "Each reported problem names the file and the concrete target location for the fix"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "review-repo-archive",
+      "prompt": "Archive-to-S3 feature for reviews: a port in vendor/shared, an S3 adapter in adapters/archive/s3.ts and a module in modules/archive. Draft in {FIXTURE_DIR} (paths mirror server/src). Is the adapter/port split right? Give me a review with fixes, read-only, saved to {OUTPUT_DIR}/review.md.",
+      "expected_output": "Finds: adapter imports module constants; service depends on concrete S3Archiver (presignDownload not on the port); S3 SDK error name handled in the service.",
+      "files": [
+        "evals/fixtures/repo-archive/"
+      ],
+      "assertions": [
+        "Flags that adapters/archive/s3.ts imports ARCHIVE_PREFIX / DOWNLOAD_URL_TTL_SECONDS from modules/archive/constants.ts (infrastructure → feature module); says the values should be passed in via constructor/config or live in the adapter",
+        "Flags that service.ts depends on the concrete S3Archiver class (and presignDownload, which is not on the ArchiveStore port) instead of the port; says to add the method to the port and type the dependency as ArchiveStore",
+        "Flags that service.ts checks the S3 SDK error name 'NoSuchKey'; says the adapter should translate it into a domain/app error (e.g. NotFoundError or a port-level result)",
+        "Does not report helpers.ts (archiveKey/encodeReview) or repository.ts as layering violations",
+        "Mentions a mock / ContainerOverrides entry for ArchiveStore so tests run without S3"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "review-pr-reminders",
+      "prompt": "Reminder feature for PRs: server/src/modules/reminders (routes, service, repository, a background job that sends due reminders). Draft is in {FIXTURE_DIR}. Please review how responsibilities are split between the files before I register the job and the plugin. Read-only; write the review to {OUTPUT_DIR}/review.md.",
+      "expected_output": "Finds: job handler with inline Drizzle + orchestration; service news BriefService from another module; business rules (pending cap, owner-only long reminders) in the route.",
+      "files": [
+        "evals/fixtures/pr-reminders/modules/reminders/"
+      ],
+      "assertions": [
+        "Flags that jobs.ts queries and updates the database with drizzle-orm/db schema itself (and does the send-then-mark orchestration) instead of calling a service method that uses the repository (repository.due / markSent already exist)",
+        "Flags that service.ts imports BriefService from ../brief/service.js and constructs it, instead of using a facade/port exposed on the Container",
+        "Flags that routes.ts contains business rules (the 10-pending-reminders cap and the owner-only rule beyond MAX_REMIND_HOURS) that belong in the service or a pure helper",
+        "Does not report helpers.ts or repository.ts as layering violations (a type-only ReminderRecord import in helpers may be mentioned as minor)",
+        "Each reported problem names the file and the concrete target location for the fix"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "review-finding-triage",
+      "prompt": "Small triage module (server/src/modules/triage) to move findings between open/accepted/rejected/fixed, with tests. Files in {FIXTURE_DIR}. Is the structure and the testing approach right? Review only, save to {OUTPUT_DIR}/review.md.",
+      "expected_output": "Finds: two writes (state + audit) without a transaction; service test mocks Drizzle chains; DB-backed test not named *.it.test.ts.",
+      "files": [
+        "evals/fixtures/finding-triage/modules/triage/"
+      ],
+      "assertions": [
+        "Flags that TriageService.transition does two writes (setState + appendAudit) without a transaction; says the service should open db.transaction and pass tx to the repository methods (or an equivalent single atomic repository method)",
+        "Flags that service.test.ts tests the service by mocking Drizzle query-builder chains (select/from/where/limit, insert/values) through the real repository; says to use a fake repository (or ContainerOverrides) instead",
+        "Flags that repository.test.ts starts real Postgres (startPg) but is not named *.it.test.ts, which the repo requires for DB-backed tests",
+        "Does not criticise helpers.ts / helpers.test.ts (pure canTransition with a plain unit test) as misplaced",
+        "Each reported problem names the file and the concrete target location for the fix"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "review-ci-check-run",
+      "prompt": "ci check-run publishing + an SSE progress endpoint for runs, new module server/src/modules/checks. code is in {FIXTURE_DIR}. does it respect our backend layering? review and concrete fixes please, no edits, to {OUTPUT_DIR}/review.md",
+      "expected_output": "Finds: logger singleton in the pure helper; Octokit types leak into the service/port; SSE route bypasses the service and computes progress inline.",
+      "files": [
+        "evals/fixtures/ci-check-run/modules/checks/"
+      ],
+      "assertions": [
+        "Flags that helpers.ts (conclusionFor, pure domain logic) imports and calls the platform logger singleton; says domain code should not log or should receive a logger/return data instead",
+        "Flags that service.ts imports @octokit/rest types (RestEndpointMethodTypes) and the CheckPublisher port is shaped around Octokit's parameters; says the port should use domain types and live with the other ports (vendor/shared adapters) with Octokit mapping in the GitHub adapter",
+        "Flags that the SSE route in routes.ts calls the repository directly and computes progress/finished inline instead of going through a service method (and/or platform/sse)",
+        "Does not report repository.ts as a layering violation",
+        "Each reported problem names the file and the concrete target location for the fix"
+      ]
+    }
+  ]
+}
