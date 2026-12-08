@@ -33,7 +33,7 @@ Listed so reviewers can tell **pre-existing** debt from **new** violations. Refa
 2. **Schema imports outside repositories.** `reviews/run-executor.ts` and `reviews/diff-loader.ts` (`import * as schema`), `settings/feature-models.ts` (`drizzle-orm` + schema), `repos/helpers.ts` (schema). `reviews/service.ts` imports only the *type* `AgentRow` from `db/rows` (milder).
 3. **Infrastructure → feature module.** `adapters/astgrep/index.ts` imports `MAX_SIGNATURE_CHARS`, `SUPPORTED_EXT` from `modules/repo-intel/constants.js`.
 4. **Whole-container services.** `agents`, `repos`, `reviews`, `repo-intel` services and `run-executor` take `Container` (service locator) rather than narrow dependencies.
-5. **No transactions.** There is no `db.transaction(` in `server/src`; multi-step writes (e.g. the PR upsert loop) are not atomic.
+5. **Few transactions, none in services.** Only `conventions/repository.ts` and `context-docs/repository.ts` call `db.transaction(` (each for its own batch write, checked 2026-12-08); use-case-level multi-step writes (e.g. the PR upsert loop) are not atomic.
 6. **Transport in the error base.** `AppError` carries an HTTP `statusCode`; `app.ts` also keeps a `ZodError` fallback for service-level `.parse`.
 7. **Facade barrel exposes internals.** `modules/repo-intel/index.ts` re-exports the repository and routes with the facade, though `server/CLAUDE.md` says to consume repo-intel via the facade only.
 8. **Mixed repository shapes.** `reviews/repository.ts` fronts `reviews/repository/{pull,review,run}.repo.ts`; other modules use a single `repository.ts`. Both are acceptable; pick the simpler for new modules.

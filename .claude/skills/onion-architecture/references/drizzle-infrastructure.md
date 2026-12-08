@@ -21,7 +21,7 @@ Drizzle API usage is in `drizzle-orm-patterns`; table design in `postgresql-tabl
 
 ## Transactions
 
-State of the repo: **there is no `db.transaction(` anywhere in `server/src` today** (checked 2026-11-23). Multi-step writes — e.g. the per-row PR upsert loop in `pulls/routes.ts` — are not atomic. Don't claim a transaction convention exists.
+State of the repo (checked 2026-12-08): only two repositories open a transaction, each around its own batch write — `conventions/repository.ts` (`replacePending`) and `context-docs/repository.ts` (replace the ordered list). No service opens one, and multi-step writes across repositories (e.g. the per-row PR upsert loop in `pulls/routes.ts`) are not atomic. A single-repository batch write may keep its transaction inside the repository; a check-then-write that belongs to a use case is opened by the service.
 
 When a use case needs several writes to succeed or fail together: [D2][S1][O3]
 - **The service decides the boundary** (it knows the use case): `await db.transaction(async (tx) => { … })`.

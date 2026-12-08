@@ -26,6 +26,7 @@ Semantic versioning, recorded in `SKILL.md` frontmatter (`metadata.version`) and
 - **PATCH** — wording, examples, fixed links, refreshed violation list.
 
 ### Changelog
+- **1.0.1 — 2026-12-08** — Fixed the stale "no `db.transaction(`" fact (profile, drizzle reference). Step 3 checklist now spells out rules 4, 6, 7, 10 for reviews: injected clock/config, single parse, narrow service deps, adapters never importing modules, no row types in responses. No rule changed.
 - **1.0.0 — 2026-11-23** — Initial release. 12 rules, 8 references, 3 evals, 32 sources (26 fetch-verified, 6 flagged ⚠️ or partly verified).
 
 ## Decisions baked into 1.0.0

@@ -29,3 +29,6 @@ test-results/
 
 # /sdd-run state and reports
 .claude/sdd-runs/
+
+# skill-creator eval workspaces (runs, grading, viewer data)
+.claude/skills/*-workspace/
