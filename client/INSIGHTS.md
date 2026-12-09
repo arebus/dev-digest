@@ -49,6 +49,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-03 — `apiFetch` wraps network failures in `ApiError` with status 0 (code `network_error`), so a "retry only non-ApiError" rule never retries a real network failure — check `status === 0` if a retry is wanted (`lib/hooks/onboarding.ts` · `retryNetworkOnly`).
 - 2026-12-03 — A `MermaidDiagram` click test must `await act(async () => {})` after the SVG appears: the `ok` state commit attaches the delegated click listener and `waitFor` on the DOM can return before it (`components/mermaid-diagram/MermaidDiagram.test.tsx`).
 - 2026-12-03 — next-intl `t()` does not take a ReactNode value; to style part of a message use `t.rich` with a tag such as `<name>{repo}</name>` (`tour/_components/OnboardingTourView`).
+- 2026-12-09 — Adding a child that uses data hooks to the shared `FindingCard` breaks every parent suite that mocks `@/lib/hooks/*` partially (`FindingsPanel`, `DiffTab`, `InlineFinding`) — mock the child module in those suites (`vi.mock("…/EvalCaseAction")`) instead of widening each hook mock (`FindingCard/_components/EvalCaseAction`).
+- 2026-12-09 — Recharts `ResponsiveContainer` renders nothing under jsdom, so chart behaviour is only testable as pure helpers; keep row building and markers in `helpers.ts` (`app/eval/agents/[id]/…/TrendChart` · `trendRows`, `datasetChangeIndexes`). `vendor/ui` `LineChart` cannot show null gaps or custom markers, which is why TrendChart uses Recharts directly.
+- 2026-12-09 — `@devdigest/ui` has no `Circle` icon; use `Dot` (`vendor/ui/icons.tsx`).
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -89,6 +92,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-04 — PR Brief UI (plan `specs/2026-12-04-pr-brief.plan.md`)
 - Added jsdom `scrollIntoView`, bracket-path vitest filter, `Skeleton`/`RunCostBadge` test notes and the no-clickable-child-in-disclosure-row rule.
+
+### 2026-12-09 — Eval pipeline UI (plan `specs/2026-12-09-eval-pipeline.plan.md`)
+- Added the FindingCard child-mock rule, the Recharts/jsdom limit and the missing `Circle` icon.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

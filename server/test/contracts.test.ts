@@ -15,7 +15,9 @@ import {
   Conformance,
   OnboardingTour,
   OnboardingTourResponse,
-  EvalRun,
+  EvalRunSummary,
+  EvalExpectation,
+  EvalRunStartInput,
   MemoryItem,
   RunTrace,
   Settings,
@@ -192,18 +194,53 @@ describe('AI contracts parse fixtures', () => {
       }),
     ).not.toThrow();
     expect(OnboardingTour.safeParse({ ...tour, mode: 'bogus' }).success).toBe(false);
+    // a full EvalRunSummary fixture parses
+    const uuid = '11111111-1111-4111-8111-111111111111';
     expect(() =>
-      EvalRun.parse({
-        recall: 0.82,
-        precision: 0.91,
-        citation_accuracy: 0.95,
-        traces_passed: 17,
-        traces_total: 20,
-        duration_ms: 12000,
-        cost_usd: 0.23,
-        per_trace: [{ name: 't01', pass: true, expected: 'x', actual: 'x' }],
+      EvalRunSummary.parse({
+        id: uuid,
+        agent_id: uuid,
+        agent_name: 'Security Reviewer',
+        status: 'succeeded',
+        reason: null,
+        started_at: '2026-12-09T00:00:00.000Z',
+        finished_at: '2026-12-09T00:01:00.000Z',
+        duration_ms: 60000,
+        agent_version: 3,
+        provider: 'openai',
+        model: 'gpt-4.1',
+        strategy: 'auto',
+        skills: [{ id: 's1', name: 'sec', version: 1 }],
+        dataset_version: 2,
+        case_count: 4,
+        trials: 1,
+        progress: { completed: 4, total: 4 },
+        metrics: {
+          recall: 0.8,
+          precision: 0.9,
+          grounding_pass_rate: 1,
+          cases_passed: 3,
+          cases_scored: 4,
+          invalid_citations: 0,
+          unlabelled_findings: 1,
+        },
+        cost_usd: 0.12,
+        cost_partial: false,
       }),
     ).not.toThrow();
+    // whole_diff and range expectations parse
+    expect(EvalExpectation.safeParse({ kind: 'must_not_flag', scope: 'whole_diff' }).success).toBe(true);
+    expect(
+      EvalExpectation.safeParse({ kind: 'must_find', file: 'a.ts', start_line: 2, end_line: 5 }).success,
+    ).toBe(true);
+    // a reversed range is rejected
+    expect(
+      EvalExpectation.safeParse({ kind: 'must_find', file: 'a.ts', start_line: 5, end_line: 2 }).success,
+    ).toBe(false);
+    // trials is bounded to 1..5 and defaults to 1
+    expect(EvalRunStartInput.safeParse({ trials: 0 }).success).toBe(false);
+    expect(EvalRunStartInput.safeParse({ trials: 6 }).success).toBe(false);
+    expect(EvalRunStartInput.parse({}).trials).toBe(1);
     expect(() =>
       MemoryItem.parse({
         content: 'c',
