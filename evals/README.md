@@ -69,6 +69,19 @@ The same eval tests run against two backends, chosen by `EVAL_BACKEND` — you n
 switch. The model name is a **separate** knob (`EVAL_MODEL` / `EVAL_JUDGE_MODEL`), and its format
 differs per backend.
 
+**Local vs CI.** Plain `pnpm eval:*` runs use the local default: the Claude Code subscription with
+Haiku. CI (`.github/workflows/evals.yml`) runs on OpenRouter with the settings in **`evals/ci.env`**,
+the only place they are defined. To reproduce a CI run locally, use the same entry point CI uses:
+`pnpm eval:ci skills/unit-testing/` (no argument runs every tier). It clears any `EVAL_*` set in your
+shell, loads `ci.env`, takes the key from `OPENROUTER_API_KEY` or `~/.devdigest/secrets.json`, starts
+the LiteLLM proxy if it is not already running, and warns about uncommitted harness changes, which
+CI cannot see. In CI the same check is an error.
+
+When a case is proven to fail only for a model reason (it passes on a stronger model, and rewording
+the skill did not help), mark it with `knownLimit: { models: ["haiku"], reason }`. A failure on a
+matching model is then a ⚠ warning, not a red test, and the record still stores it as failed. Each
+trace and record shows the model that ran.
+
 | `EVAL_BACKEND` | Runtime | Auth | Model name format |
 |---|---|---|---|
 | `subscription` *(default)* | Claude Agent SDK on the Claude Code login | none (API key stripped) | Anthropic ID — `claude-haiku-4-5` |

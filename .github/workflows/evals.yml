@@ -1,0 +1,76 @@
+# Harness evals (@devdigest/evals): skills, subagents and the workflow tier, run by real models.
+# Settings live in evals/ci.env, NOT here, and the job calls the same `pnpm eval:ci` a developer runs
+# locally, so a local `pnpm eval:ci <suites>` reproduces this job. Only the suites affected by the
+# PR run (evals/scripts/ci-detect.mjs), to keep token use down.
+#
+# Needs the repo Actions secret OPENROUTER_API_KEY.
+name: evals
+
+on:
+  pull_request:
+    paths:
+      - 'evals/**'
+      - '.claude/**'
+      - 'CLAUDE.md'
+      - '.github/workflows/evals.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    name: evals
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # ci-detect diffs against the PR base
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      # Free tier: no model calls.
+      - run: pnpm typecheck
+      - run: pnpm exec vitest run src/
+      - run: pnpm eval:quality
+
+      - name: Detect affected eval suites
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: CHANGED_FILES="$(git diff --name-only "$BASE_SHA"...HEAD)" node scripts/ci-detect.mjs
+
+      - name: Run affected evals
+        env:
+          SKILLS: ${{ steps.detect.outputs.skills }}
+          AGENTS: ${{ steps.detect.outputs.agents }}
+          RUN_WORKFLOW: ${{ steps.detect.outputs.run_workflow }}
+        run: |
+          suites=$(node -e '
+            const p = [
+              ...JSON.parse(process.env.SKILLS).map((n) => `skills/${n}/`),
+              ...JSON.parse(process.env.AGENTS).map((n) => `agents/${n}/`),
+            ];
+            if (process.env.RUN_WORKFLOW === "true") p.push("workflow/");
+            console.log(p.join(" "));
+          ')
+          if [ -z "$suites" ]; then echo "no eval suites affected"; exit 0; fi
+          pnpm eval:ci $suites
