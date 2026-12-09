@@ -21,6 +21,7 @@ export function logTrace(label: string, result: Result): void {
   console.log(`    subagents: ${result.subagents.join(", ") || "(none)"}`);
   console.log(`    skills:    ${result.skillsInvoked.join(", ") || "(none)"}`);
   console.log(`    reads:     ${result.filesRead.join(", ") || "(none)"}`);
+  console.log(`    model:     ${result.model ?? "(unknown)"}`);
   const m = result.metrics;
   console.log(
     `    metrics:   ${result.numTurns} turns · ${m.durationMs}ms · ` +
@@ -40,5 +41,24 @@ export function logVerdict(label: string, verdict: Verdict): void {
     const mark = r.passed ? `${GREEN}PASS${RESET}` : `${RED}FAIL${RESET}`;
     console.log(`    [${mark}] ${r.practice}`);
     console.log(`      ${DIM}evidence: ${r.evidence || "(none)"}${RESET}`);
+  }
+}
+
+export interface CheckOutcome {
+  practice: string;
+  passed: boolean;
+  evidence: string;
+}
+
+/** Print the deterministic (code-scored) practices of a case, in the judge's format. */
+export function logChecks(label: string, checks: CheckOutcome[]): void {
+  if (QUIET) return;
+  const passed = checks.filter((c) => c.passed).length;
+  const color = passed === checks.length ? GREEN : RED;
+  console.log(`\n  checks: ${label} — ${color}${passed}/${checks.length}${RESET}`);
+  for (const c of checks) {
+    const mark = c.passed ? `${GREEN}PASS${RESET}` : `${RED}FAIL${RESET}`;
+    console.log(`    [${mark}] ${c.practice}`);
+    console.log(`      ${DIM}evidence: ${c.evidence}${RESET}`);
   }
 }

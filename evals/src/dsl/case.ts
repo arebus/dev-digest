@@ -14,7 +14,8 @@ import { skillTask, agentTask, workflowTask } from "../tasks.js";
 import { runClaude, type Result, type RunOptions } from "../runtime/run-claude.js";
 import { patternMatch } from "../scoring/pattern-match.js";
 import { llmJudge, type Verdict } from "../scoring/llm-judge.js";
-import { logTrace, logVerdict } from "../logging/log.js";
+import type { CheckResult } from "../scoring/expect-comments.js";
+import { logTrace, logVerdict, logChecks, type CheckOutcome } from "../logging/log.js";
 import { record } from "../records/record.js";
 
 // --- Case shapes ------------------------------------------------------------
@@ -28,11 +29,30 @@ export interface QualityCase {
   practices?: string[];
   /** Substrings that must ALL appear before the judge runs (cheap-tier gate). */
   grounding?: string[];
+  /**
+   * Deterministic practices scored in code, not by the judge — for rules a line scan settles
+   * exactly. Each is a hard gate (all must pass, independent of `threshold`) and is recorded
+   * next to the judge's practices so repeat/delta report its pass rate too.
+   */
+  checks?: DeterministicCheck[];
+  /**
+   * The case is known to fail on these models for a model reason, not a skill reason (matched as a
+   * substring of the model id, e.g. "haiku"). On a match a failure is a ⚠ warning instead of a red
+   * test, so a cheap CI model does not block on it; the record still stores outcome false, so
+   * repeat/delta keep showing the real pass rate.
+   */
+  knownLimit?: { models: string[]; reason: string };
   /** Judge score gate (default 0.6). */
   threshold?: number;
   maxTurns?: number;
 }
 export type SkillCase = QualityCase;
+
+export interface DeterministicCheck {
+  /** Shown and aggregated like a judge practice. */
+  practice: string;
+  check: (output: string) => CheckResult;
+}
 export type AgentCase = QualityCase;
 
 /** A trace-asserted workflow case — a discriminated union routed by `kind`. */
@@ -95,19 +115,36 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
       // (e.g. baseline: grounding gate fails, judge skipped) still leaves a record.
       let grounded: number | undefined;
       let verdict: Verdict | undefined;
+      let checks: CheckOutcome[] = [];
       try {
         // Cheap deterministic tier first — the grounding gate. When it fails the judge is skipped.
         if (c.grounding?.length) grounded = patternMatch(result.text, c.grounding);
+        checks = (c.checks ?? []).map((d) => ({ practice: d.practice, ...d.check(result.text) }));
+        if (checks.length) logChecks(c.name, checks);
         if (c.practices?.length && (grounded === undefined || grounded === 1)) {
           verdict = await llmJudge(result.text, c.practices);
           logVerdict(c.name, verdict);
         }
       } finally {
-        record(c.name, { result, verdict, grounded, threshold });
+        record(c.name, { result, verdict, grounded, threshold, checks });
       }
 
       if (grounded !== undefined) {
         expect(grounded, `missing concrete evidence; output:\n${result.text}`).toBe(1);
+      }
+      const failed =
+        (grounded !== undefined && grounded !== 1) ||
+        checks.some((ch) => !ch.passed) ||
+        (verdict !== undefined && verdict.score < threshold);
+      const model = result.model ?? "";
+      if (failed && c.knownLimit?.models.some((m) => model.includes(m))) {
+        const why = checks.filter((ch) => !ch.passed).map((ch) => ch.evidence).join("; ");
+        console.warn(`⚠ known ${model} limit [${c.name}]: ${c.knownLimit.reason}${why ? ` — ${why}` : ""}`);
+        return;
+      }
+
+      for (const ch of checks) {
+        expect(ch.passed, `${ch.practice}: ${ch.evidence}`).toBe(true);
       }
       if (verdict) {
         expect(verdict.score, JSON.stringify(verdict.results)).toBeGreaterThanOrEqual(threshold);

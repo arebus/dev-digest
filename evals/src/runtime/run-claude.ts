@@ -26,6 +26,8 @@ export interface Result {
   numTurns: number;
   isError: boolean;
   metrics: Metrics;
+  /** The model the session was asked to run on. */
+  model?: string;
 }
 
 export interface RunOptions {
@@ -167,5 +169,6 @@ export async function runClaude(prompt: string, opts: RunOptions = {}): Promise<
     numTurns,
     isError,
     metrics: { durationMs, inputTokens, outputTokens, toolCallCount },
+    model: opts.model ?? EVAL_MODEL,
   };
 }

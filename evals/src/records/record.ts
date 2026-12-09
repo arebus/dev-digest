@@ -15,6 +15,7 @@ import { RESULTS_DIR } from "../artifacts/paths.js";
 import { gitInfo } from "../git.js";
 import type { Result } from "../runtime/run-claude.js";
 import type { Verdict } from "../scoring/llm-judge.js";
+import type { CheckOutcome } from "../logging/log.js";
 
 const RECORDS = join(RESULTS_DIR, "records.jsonl");
 const OUTPUTS = join(RESULTS_DIR, "outputs");
@@ -31,6 +32,8 @@ export interface RecordData {
   verdict?: Verdict;
   grounded?: number;
   threshold?: number;
+  /** Deterministic practices; each is a hard gate and is stored with the judge's practices. */
+  checks?: CheckOutcome[];
   extra?: Record<string, unknown>;
 }
 
@@ -40,14 +43,15 @@ export interface RecordData {
  * from being silently empty.
  */
 export function record(label: string, data: RecordData): void {
-  const { result, verdict, grounded, threshold, extra } = data;
+  const { result, verdict, grounded, threshold, checks = [], extra } = data;
   const state = expect.getState();
   const nodeid = `${state.testPath ?? "?"} > ${state.currentTestName ?? label}`;
 
   // outcome: grounding gate failure short-circuits to false; else the judge threshold; else
   // "did the run itself succeed" (workflow tests have neither grounding nor a judge verdict).
+  // A failed deterministic check is a hard gate, the same as grounding.
   const outcome =
-    grounded !== undefined && grounded < 1
+    (grounded !== undefined && grounded < 1) || checks.some((c) => !c.passed)
       ? false
       : verdict && threshold !== undefined
         ? verdict.score >= threshold
@@ -69,8 +73,10 @@ export function record(label: string, data: RecordData): void {
     outcome,
     score: verdict?.score,
     threshold,
-    practices: verdict?.results ?? [],
+    // score stays the judge's; checks join the per-practice list so repeat/delta aggregate them.
+    practices: [...(verdict?.results ?? []), ...checks.map(({ practice, passed, evidence }) => ({ practice, passed, evidence }))],
     grounded,
+    model: result.model,
     num_turns: result.numTurns,
     metrics: result.metrics,
     trace: {

@@ -67,5 +67,6 @@ export async function runOpenRouter(prompt: string, opts: RunOptions = {}): Prom
     numTurns: 1,
     isError,
     metrics: { durationMs: Date.now() - started, inputTokens, outputTokens, toolCallCount: 0 },
+    model: opts.model ?? EVAL_MODEL,
   };
 }

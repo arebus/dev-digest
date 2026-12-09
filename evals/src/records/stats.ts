@@ -49,6 +49,8 @@ export interface EvalRecord {
   threshold?: number;
   practices: PracticeVerdict[];
   grounded?: number;
+  /** Absent in records written before the model was recorded. */
+  model?: string;
   num_turns: number;
   metrics: { durationMs: number; inputTokens: number; outputTokens: number; toolCallCount: number };
   trace: { tools: string[]; subagents: string[]; skills: string[]; reads: string[] };
