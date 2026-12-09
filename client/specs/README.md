@@ -9,3 +9,4 @@ so specs load only when relevant.
 - [SPEC-2026-12-03-onboarding-tour — Onboarding Tour (cross-module)](../../specs/2026-12-03-onboarding-tour.md): Onboarding Tour page, mermaid diagram, skeleton and stale banners, Share split button.
 - [SPEC-2026-12-04-pr-brief — PR Brief (cross-module)](../../specs/2026-12-04-pr-brief.md): PR Brief card on Overview, Brief risks, Review focus, stale badge, verdict banner, deep link to file and line on Files changed.
 - [SPEC-2026-12-09-eval-pipeline — Eval Pipeline (cross-module)](../../specs/2026-12-09-eval-pipeline.md): "Turn into eval case" on FindingCard, Case Editor, AgentEditor Evals tab, Eval Dashboard and agent detail page, Compare modal, trend chart.
+- [SPEC-2026-12-09-eval-promote-run — Promote a run's system prompt (cross-module)](../../specs/2026-12-09-eval-promote-run.md): "Promote vX" buttons in the Compare modal, "Current config" state, confirm dialog with prompt diff, success toast with Run eval and Copy prompt.
