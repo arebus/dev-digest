@@ -33,6 +33,7 @@ List behaviour → seam → test level before writing. Each test must catch a na
 ## 4. Write
 - Assert observable behaviour from the spec or contract, not how the code does it today.
 - Mock only at boundaries: `fetch` or `src/lib/api.ts` on the client, `server/src/adapters/mocks.ts` and `ContainerOverrides` on the server, the clock. Never mock the module under test or its helpers.
+- Start every test file with a comment block that begins with `// Covers:` and lists the behaviours the file tests, one per line (`//   - ...`). Put it above the imports and keep it in sync with the tests.
 - Restore mocks and timers in `afterEach` (`vi.restoreAllMocks()`, `vi.useRealTimers()`).
 - Client: `Name.test.tsx` next to the component. Query by `getByRole` first, then label, placeholder, text, display value, and `getByTestId` last. Use `fireEvent`; `user-event` and MSW are not installed and you do not add them. `FormField` labels are not linked to inputs (no `getByLabelText`), and `Toggle` is `role="switch"` without a name.
 - Server: drive routes with `buildApp()` + `app.inject()` and `app.close()` in `afterAll`. A test that needs the database is `*.it.test.ts` and uses `test/helpers/pg.ts`. Pure helpers get a plain unit test without a container.
