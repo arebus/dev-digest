@@ -2,12 +2,14 @@
 name: unit-testing
 description: "Rules for writing hermetic unit and component tests (`*.test.ts`, `*.test.tsx`) in DevDigest client/ and server/: pin the clock, clean up after every test, fake only I/O boundaries, drive LLM code through the fake provider (`MockLLMProvider`), no snapshots of dynamic output, and a comment stating the expected behaviour before every assertion. Use whenever you write, fix or review an ordinary unit test, even if the user only says 'add a test', 'cover this', 'this test is flaky' or 'why does this test depend on the date'. Not for `*.it.test.ts` (real Postgres), e2e flows, query priority in React Testing Library (`react-testing-library`) or which ring to test (`onion-architecture`)."
 metadata:
-  version: 1.0.0
+  version: 1.0.4
 ---
 
 # Unit testing (`*.test.ts`)
 
 Six rules for the ordinary unit and component tests in `client/` and `server/`. They are all about one thing: the result must not depend on when the test runs, which test ran before it, or a network call.
+
+> **Non-negotiable — rule 6:** every single `expect` line has its own behaviour comment on the line directly above it: after the setup, never at the top of the test. Never let one comment stand for two or more `expect`s, however long the test file gets. Before you reply, run the final pass in the checklist.
 
 **Scope:** `*.test.ts` and `*.test.tsx` only. Database-backed `*.it.test.ts` files and `e2e/` flows follow `TESTING.md`. Where this skill and an existing test in the repo disagree, follow the repo and point out the conflict.
 
@@ -96,9 +98,68 @@ expect(res.statusCode).toBe(200);
 expect(llm.calls).toHaveLength(0);
 ```
 
-- One comment per `expect`, written in the same language as the surrounding tests.
+- One comment per `expect`, written in the same language as the surrounding tests. This holds for a run of consecutive `expect`s too: a comment covers only the single `expect` on the next line, never the group below it.
+- This applies to `it` blocks with a single `expect` too: the test name is not the comment. The comment goes inside the body, on the line directly above the `expect`.
+- The comment belongs to the check, not to the test. When a test has setup (arrange) and an action (act), the comment goes after both, on the line directly above the `expect`, never at the top of the body. A blank line, a `const` or a `vi.*` call between the comment and the `expect` breaks the rule.
+- For many similar inputs, prefer `it.each` with one commented `expect` over a block of near-identical assertions. The same placement applies inside the `it.each` body.
+
+```ts
+// Bad: one comment covering several checks
+// invalid payloads → empty list
+expect(parseLabels(null)).toEqual([]);
+expect(parseLabels('x')).toEqual([]);
+
+// Good: each expect has its own comment
+// a null payload gives an empty list, not a throw
+expect(parseLabels(null)).toEqual([]);
+// a non-array payload is ignored
+expect(parseLabels('x')).toEqual([]);
+
+// Bad: the test name (or a comment above `it`) stands in for the comment
+// null payload → empty list
+it('returns empty array for null', () => {
+  expect(parseLabels(null)).toEqual([]);
+});
+
+// Good: the comment is inside the body, directly above the expect
+it('returns empty array for null', () => {
+  // a null payload gives an empty list, not a throw
+  expect(parseLabels(null)).toEqual([]);
+});
+```
+
+With setup and an action, the comment sits between the action and the `expect`:
+
+```ts
+// Bad: the comment is at the top of the body, the setup pushes it away from the expect
+it.each([{ daysOld: 6, stale: false }, { daysOld: 7, stale: true }])('open, $daysOld days old', ({ daysOld, stale }) => {
+  // an open review becomes stale at exactly 7 days
+  const review = openReview({ daysOld });
+
+  expect(isReviewStale(review)).toBe(stale);
+});
+
+// Good: arrange, act, then the comment directly above the expect
+it.each([{ daysOld: 6, stale: false }, { daysOld: 7, stale: true }])('open, $daysOld days old', ({ daysOld, stale }) => {
+  const review = openReview({ daysOld });
+  // an open review becomes stale at exactly 7 days
+  expect(isReviewStale(review)).toBe(stale);
+});
+
+// Good: after a timer step, the comment still goes above the expect, not above the step
+await vi.advanceTimersByTimeAsync(100);
+// the first 5xx is retried once after the 100 ms backoff
+expect(fetchMock).toHaveBeenCalledTimes(2);
+```
+
 - Bad: `// check status` or `// call toBe`. Good: `// unknown repo id → 404, not 500`.
 - The test name gives the scenario; the comments give the expected result of each check.
+
+## Keep the answer focused
+
+- One behaviour per test, and do not check the same thing twice in different tests.
+- Cover what was asked; add an edge case only when it tests a different branch of the code.
+- Reply with the test file. Do not add a prose summary or a list of "key points" after the code unless the user asks for one.
 
 ## Checklist before you finish
 
@@ -107,4 +168,7 @@ expect(llm.calls).toHaveLength(0);
 - [ ] Only boundaries are faked; the module under test runs for real.
 - [ ] LLM is `MockLLMProvider`; no SDK mock, no key, no network.
 - [ ] No snapshot covers dynamic output.
-- [ ] Every `expect` has a behaviour comment above it.
+- [ ] Every single `expect` has its own behaviour comment directly above it, including consecutive ones and those after setup or a timer step.
+- [ ] No duplicated checks, and no prose summary after the code.
+
+**Final pass (do this last, every time):** go through your test code from top to bottom and look at each `expect(` line. If the line directly above it is not a comment (for example, it is another `expect`, a blank line, a `const`, a `vi.*` call or other code), move the test's comment down to that line, or add one there. A test name or a comment above `it(` does not count, so a one-`expect` test still needs a comment inside its body. Only reply after every `expect` has passed this check.
