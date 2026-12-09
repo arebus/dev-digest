@@ -10,11 +10,17 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # 1. Only ci.env decides the run: drop every EVAL_* left over in the shell.
+#    The one sanctioned override is CI_EVAL_MODEL (and CI_EVAL_JUDGE_MODEL, default: same model),
+#    so each CI job can pick its own model while a local `CI_EVAL_MODEL=... pnpm eval:ci` reproduces it.
+ci_model="${CI_EVAL_MODEL:-}"
+ci_judge="${CI_EVAL_JUDGE_MODEL:-$ci_model}"
 for v in $(env | grep -o '^EVAL_[A-Z_]*' || true); do unset "$v"; done
 set -a
 # shellcheck source=../ci.env
 . ./ci.env
 set +a
+[[ -n "$ci_model" ]] && export EVAL_MODEL="$ci_model"
+[[ -n "$ci_judge" ]] && export EVAL_JUDGE_MODEL="$ci_judge"
 
 if [[ -z "${OPENROUTER_API_KEY:-}" && -f "$HOME/.devdigest/secrets.json" ]]; then
   OPENROUTER_API_KEY="$(node -e 'process.stdout.write((require(process.argv[1]).OPENROUTER_API_KEY)||"")' "$HOME/.devdigest/secrets.json" 2>/dev/null || true)"

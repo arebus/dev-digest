@@ -1,7 +1,7 @@
 ---
 name: workflow-retro
-description: Retrospective of a finished multi-agent workflow (/sdd-run, /pr-self-review, a hand-run chain of agents). Reports tokens per model and per agent, agent launch order and waves, timing, what was easy or hard for each agent, duplicated context and what they missed, then proposes concrete edits to agents and skills and appends a summary to docs/retro/ledger.md. Manual only: run with /workflow-retro after a workflow, never automatically and never from another skill.
-argument-hint: [deep] [workflow=<command name>] [session=<id>] [since=<ISO time>]
+description: "Retrospective of a finished multi-agent workflow (/sdd-run, /pr-self-review, a hand-run chain of agents). Reports tokens per model and per agent, agent launch order and waves, timing, what was easy or hard for each agent, duplicated context and what they missed, then proposes concrete edits to agents and skills and appends a summary to docs/retro/ledger.md. Manual only: run with /workflow-retro after a workflow, never automatically and never from another skill."
+argument-hint: "[deep] [workflow=<command name>] [session=<id>] [since=<ISO time>]"
 disable-model-invocation: true
 ---
 # Workflow retro
