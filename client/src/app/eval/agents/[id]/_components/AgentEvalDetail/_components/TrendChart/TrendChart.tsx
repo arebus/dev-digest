@@ -52,7 +52,7 @@ export function TrendChart({ points }: { points: EvalTrendPoint[] }) {
       )}
       <div style={{ width: "100%", height: 220 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 14, right: 14, bottom: 8, left: -10 }}>
+          <LineChart data={rows} margin={{ top: 14, right: 14, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="var(--border)" vertical={false} />
             <XAxis dataKey="i" hide />
             <YAxis domain={[0, 1]} tickFormatter={(v: number) => `${Math.round(v * 100)}%`} axisLine={false} tickLine={false} width={44} />
