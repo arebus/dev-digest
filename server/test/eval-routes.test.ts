@@ -73,4 +73,13 @@ describe('eval routes: validation before handler logic', () => {
     expect(await status('GET', `/eval-runs/compare?a=${UUID}`)).toBe(422);
     expect(await status('GET', '/eval-runs/compare?a=x&b=y')).toBe(422);
   });
+
+  it('rejects a bad promote request with 422 before any handler logic', async () => {
+    // Non-uuid id, missing/zero/fractional version and an unknown field all fail at the edge.
+    expect(await status('POST', '/eval-runs/nope/promote', { expected_agent_version: 1 })).toBe(422);
+    expect(await status('POST', `/eval-runs/${UUID}/promote`, {})).toBe(422);
+    expect(await status('POST', `/eval-runs/${UUID}/promote`, { expected_agent_version: 0 })).toBe(422);
+    expect(await status('POST', `/eval-runs/${UUID}/promote`, { expected_agent_version: 1.5 })).toBe(422);
+    expect(await status('POST', `/eval-runs/${UUID}/promote`, { expected_agent_version: 1, system_prompt: 'x' })).toBe(422);
+  });
 });

@@ -18,6 +18,8 @@ import {
   EvalRunSummary,
   EvalExpectation,
   EvalRunStartInput,
+  EvalPromoteBody,
+  EvalPromoteResult,
   MemoryItem,
   RunTrace,
   Settings,
@@ -361,5 +363,36 @@ describe('PrBrief contract', () => {
     expect(PrFile.safeParse(f).success).toBe(true);
     expect(PrFile.safeParse({ ...f, status: 'modified' }).success).toBe(true);
     expect(PrFile.safeParse({ ...f, status: 'bogus' }).success).toBe(false);
+  });
+});
+
+describe('Eval promote contracts', () => {
+  it('EvalPromoteBody accepts a positive integer version', () => {
+    // a valid expected version parses
+    expect(EvalPromoteBody.safeParse({ expected_agent_version: 3 }).success).toBe(true);
+  });
+
+  it.each([
+    ['missing', {}],
+    ['zero', { expected_agent_version: 0 }],
+    ['negative', { expected_agent_version: -1 }],
+    ['non-integer', { expected_agent_version: 1.5 }],
+    ['string', { expected_agent_version: '3' }],
+    ['unknown key', { expected_agent_version: 3, system_prompt: 'x' }],
+  ])('EvalPromoteBody rejects %s', (_name, body) => {
+    // invalid or extra input is rejected
+    expect(EvalPromoteBody.safeParse(body).success).toBe(false);
+  });
+
+  it('EvalPromoteResult parses a fixture', () => {
+    // a well-formed result parses
+    expect(
+      EvalPromoteResult.safeParse({
+        agent_id: '11111111-1111-4111-8111-111111111111',
+        agent_version_before: 4,
+        agent_version_after: 5,
+        restored_from_version: 2,
+      }).success,
+    ).toBe(true);
   });
 });

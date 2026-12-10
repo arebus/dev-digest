@@ -305,3 +305,17 @@ export const EvalDashboard = z.object({
   recent_runs: z.array(EvalRunSummary).max(20),
 });
 export type EvalDashboard = z.infer<typeof EvalDashboard>;
+
+// ---- Promote a run's system prompt ----
+export const EvalPromoteBody = z
+  .object({ expected_agent_version: z.number().int().positive() })
+  .strict();
+export type EvalPromoteBody = z.infer<typeof EvalPromoteBody>;
+
+export const EvalPromoteResult = z.object({
+  agent_id: z.string().uuid(),
+  agent_version_before: z.number().int(),
+  agent_version_after: z.number().int(),
+  restored_from_version: z.number().int(),
+});
+export type EvalPromoteResult = z.infer<typeof EvalPromoteResult>;

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { renderHook, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
-import { useEvalRun, useEvalCases, runRefetchInterval, retryTransient, evalKeys } from "./eval";
+import { usePromoteEvalRun, useEvalRun, useEvalCases, runRefetchInterval, retryTransient, evalKeys } from "./eval";
 import { ApiError } from "../api";
 
 afterEach(() => {
@@ -59,5 +59,26 @@ describe("eval hooks", () => {
     await waitFor(() => expect(result.current.connectionLost).toBe(true));
     // the previous data is still shown
     expect(result.current.data).toEqual(RUN);
+  });
+
+  it("posts only expected_agent_version to the promote route and refreshes agent and eval data", async () => {
+    const RESULT = { agent_id: "ag1", agent_version_before: 7, agent_version_after: 8, restored_from_version: 5 };
+    const fetchMock = vi.fn().mockImplementation(() => json(RESULT));
+    vi.stubGlobal("fetch", fetchMock);
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, "invalidateQueries");
+    const { result } = renderHook(() => usePromoteEvalRun("ag1"), { wrapper: wrapper(qc) });
+    const out = await result.current.mutateAsync({ runId: "run9", expected_agent_version: 7 });
+    // the response is passed through
+    expect(out).toEqual(RESULT);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    // POST to the run's promote path
+    expect(String(url)).toMatch(/\/eval-runs\/run9\/promote$/);
+    expect((init as RequestInit).method).toBe("POST");
+    // the body carries nothing but the expected version
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ expected_agent_version: 7 });
+    const keys = spy.mock.calls.map((c) => c[0]?.queryKey);
+    // agent lists, the agent, its versions and all eval data are invalidated
+    expect(keys).toEqual([["agents"], ["agent", "ag1"], ["agent-versions", "ag1"], ["eval"]]);
   });
 });

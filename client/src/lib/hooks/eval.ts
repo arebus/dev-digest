@@ -13,6 +13,7 @@ import type {
   EvalCasePreview,
   EvalCompare,
   EvalDashboard,
+  EvalPromoteResult,
   EvalRunAllResult,
   EvalRunDetail,
   EvalRunPage,
@@ -115,6 +116,22 @@ export function useStartEvalRun(agentId: string) {
   return useMutation({
     mutationFn: (input: EvalRunStartInputType) => api.post<EvalRunStarted>(`/agents/${agentId}/eval-runs`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: evalKeys.all }),
+  });
+}
+
+/** Restore a run's frozen system prompt as the agent's current one (new agent version). */
+export function usePromoteEvalRun(agentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, expected_agent_version }: { runId: string; expected_agent_version: number }) =>
+      api.post<EvalPromoteResult>(`/eval-runs/${runId}/promote`, { expected_agent_version }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["agents"] }),
+        qc.invalidateQueries({ queryKey: ["agent", agentId] }),
+        qc.invalidateQueries({ queryKey: ["agent-versions", agentId] }),
+        qc.invalidateQueries({ queryKey: evalKeys.all }),
+      ]),
   });
 }
 

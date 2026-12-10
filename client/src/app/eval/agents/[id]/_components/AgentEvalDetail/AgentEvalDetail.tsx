@@ -6,6 +6,7 @@ import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { EvalPromoteResult } from "@devdigest/shared";
 import { Badge, Button, ErrorState, SelectInput, Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-shell";
@@ -82,6 +83,36 @@ export function AgentEvalDetail({ agentId }: { agentId: string }) {
         },
       },
     );
+
+  const onPromoted = (result: EvalPromoteResult, prompt: string) => {
+    setComparing(false);
+    setSelected([]);
+    notify.success(
+      t("compare.promote.toast", {
+        name: agent?.name ?? t("agentDetail.agent"),
+        after: result.agent_version_after,
+        from: result.restored_from_version,
+      }),
+      {
+        detail: t("compare.promote.docsNote"),
+        actions: [
+          // start errors toast through the global mutation onError (providers.tsx)
+          { label: t("compare.promote.runEval"), onClick: () => start.mutate({ trials: 1 }) },
+          {
+            label: t("compare.promote.copyPrompt"),
+            onClick: () => {
+              const copy = navigator.clipboard?.writeText(prompt);
+              if (!copy) return notify.error(t("compare.promote.copyFailed"));
+              copy.then(
+                () => notify.info(t("compare.promote.copied")),
+                () => notify.error(t("compare.promote.copyFailed")),
+              );
+            },
+          },
+        ],
+      },
+    );
+  };
 
   return (
     <AppShell crumb={crumb}>
@@ -176,7 +207,16 @@ export function AgentEvalDetail({ agentId }: { agentId: string }) {
           </div>
         )}
       </PageContainer>
-      {comparing && pair && <CompareModal a={pair[0].id} b={pair[1].id} onClose={() => setComparing(false)} />}
+      {comparing && pair && (
+        <CompareModal
+          a={pair[0].id}
+          b={pair[1].id}
+          agentId={agentId}
+          running={!!running}
+          onClose={() => setComparing(false)}
+          onPromoted={onPromoted}
+        />
+      )}
       {confirmRun && (
         <RunConfirmModal
           caseCount={cases.data?.length ?? 0}

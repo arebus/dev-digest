@@ -17,13 +17,25 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/app-shell", () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/lib/hooks/agents", () => ({ useAgents: () => ({ data: [{ id: "ag1", name: "Security Reviewer", model: "gpt-4.1" }] }) }));
 vi.mock("./_components/TrendChart", () => ({ TrendChart: () => <div>trend</div> }));
+const startMutate = vi.fn();
+const notifySuccess = vi.fn();
+const notifyInfo = vi.fn();
+const notifyError = vi.fn();
+vi.mock("@/lib/toast", () => ({
+  notify: { success: (...a: unknown[]) => notifySuccess(...a), info: (...a: unknown[]) => notifyInfo(...a), error: (...a: unknown[]) => notifyError(...a) },
+}));
 vi.mock("./_components/CompareModal", () => ({
-  CompareModal: ({ a, b }: { a: string; b: string }) => <div>comparing {a} {b}</div>,
+  CompareModal: ({ a, b, agentId, running, onPromoted }: { a: string; b: string; agentId: string; running: boolean; onPromoted: (r: unknown, p: string) => void }) => (
+    <div>
+      comparing {a} {b} {agentId} {String(running)}
+      <button onClick={() => onPromoted({ agent_id: "ag1", agent_version_before: 9, agent_version_after: 10, restored_from_version: 7 }, "Be <b>strict</b>.")}>fake-promote</button>
+    </div>
+  ),
 }));
 vi.mock("@/lib/hooks/eval", () => ({
   useEvalRuns: () => ({ data: { runs, next_cursor: nextCursor, trend: [] }, isLoading: false, isError: false, refetch: vi.fn() }),
   useEvalCases: () => ({ data: [{ id: "c" }] }),
-  useStartEvalRun: () => ({ mutate: vi.fn(), isPending: false }),
+  useStartEvalRun: () => ({ mutate: startMutate, isPending: false }),
   useCancelEvalRun: () => ({ mutate: vi.fn() }),
   useEvalRun: () => ({ data: undefined, connectionLost }),
   useRefreshWhenRunEnds: () => {},
@@ -36,6 +48,11 @@ afterEach(() => {
   connectionLost = false;
   nextCursor = null;
   replace.mockClear();
+  startMutate.mockReset();
+  notifySuccess.mockReset();
+  notifyInfo.mockReset();
+  notifyError.mockReset();
+  vi.unstubAllGlobals();
 });
 
 const metrics = (precision: number) => ({
@@ -101,7 +118,7 @@ describe("AgentEvalDetail", () => {
     expect(compare).toBeEnabled();
     fireEvent.click(compare);
     // older first
-    expect(screen.getByText("comparing old new")).toBeInTheDocument();
+    expect(screen.getByText(/comparing old new/)).toBeInTheDocument();
   });
 
   it("does not enable Compare when one selected run was cancelled", () => {
@@ -124,5 +141,62 @@ describe("AgentEvalDetail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Older runs" }));
     // cursor goes to the URL and the range is kept
     expect(replace).toHaveBeenCalledWith("/eval/agents/ag1?range=30&cursor=abc");
+  });
+
+  describe("after a promote", () => {
+    type Action = { label: string; onClick: () => void };
+    function promote() {
+      runs = [run("new", "05"), run("old", "04")];
+      renderDetail();
+      for (const b of screen.getAllByRole("checkbox")) fireEvent.click(b);
+      fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+      // the modal gets the agent id and the running flag
+      expect(screen.getByText(/comparing old new ag1 false/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "fake-promote" }));
+      const [message, opts] = notifySuccess.mock.calls[0] as [string, { detail: string; actions: Action[] }];
+      return { message, opts, action: (label: string) => opts.actions.find((a) => a.label === label)! };
+    }
+
+    it("closes the modal and shows the version toast with the docs note and both actions", () => {
+      const { message, opts } = promote();
+      // modal closed
+      expect(screen.queryByText(/comparing/)).toBeNull();
+      // toast text and detail
+      expect(message).toBe("Security Reviewer is now v10 (restored from v7)");
+      expect(opts.detail).toBe("docs/agent-prompts is not updated automatically");
+      expect(opts.actions.map((a) => a.label)).toEqual(["Run eval", "Copy prompt"]);
+    });
+
+    it("'Run eval' starts a run with one trial", () => {
+      const { action } = promote();
+      action("Run eval").onClick();
+      // trials 1, through the existing start mutation
+      expect(startMutate).toHaveBeenCalledWith({ trials: 1 });
+    });
+
+    it("'Copy prompt' writes the plain prompt text to the clipboard and confirms", async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal("navigator", { clipboard: { writeText } });
+      const { action } = promote();
+      action("Copy prompt").onClick();
+      // the raw text, not HTML-escaped or rendered
+      expect(writeText).toHaveBeenCalledWith("Be <b>strict</b>.");
+      await vi.waitFor(() => expect(notifyInfo).toHaveBeenCalledWith("Prompt copied"));
+    });
+
+    it("says copying failed when the clipboard is missing or rejects", async () => {
+      vi.stubGlobal("navigator", {});
+      const first = promote();
+      first.action("Copy prompt").onClick();
+      // no clipboard API
+      expect(notifyError).toHaveBeenCalledWith("Copying failed");
+      cleanup();
+      notifyError.mockReset();
+      notifySuccess.mockReset();
+      vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+      promote().action("Copy prompt").onClick();
+      // rejected write
+      await vi.waitFor(() => expect(notifyError).toHaveBeenCalledWith("Copying failed"));
+    });
   });
 });

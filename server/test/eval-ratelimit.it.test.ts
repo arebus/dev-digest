@@ -47,4 +47,16 @@ d('eval run-start rate limit (AC-63)', () => {
     // Eight polls in a row are all plain 404s, never 429.
     expect(statuses.every((s) => s === 404)).toBe(true);
   });
+
+  it('answers 429 on the 6th promote within a minute', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      statuses.push(
+        (await app.inject({ method: 'POST', url: `/eval-runs/${randomUUID()}/promote`, payload: { expected_agent_version: 1 } })).statusCode,
+      );
+    }
+    // Unknown runs are 404s; the sixth call is limited (assert the status, not the code).
+    expect(statuses.slice(0, 5)).toEqual([404, 404, 404, 404, 404]);
+    expect(statuses[5]).toBe(429);
+  });
 });

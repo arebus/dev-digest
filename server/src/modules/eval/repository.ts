@@ -423,6 +423,30 @@ export class EvalRepository implements EvalRunStore {
     return row ? toRun(row) : undefined;
   }
 
+  /** Minimal run view for promote: workspace-scoped, agent must still exist. */
+  async getRunForPromote(
+    workspaceId: string,
+    runId: string,
+  ): Promise<{ agentId: string; status: RunRecord['status']; agentVersion: number; systemPrompt: string } | undefined> {
+    const [row] = await this.db
+      .select({
+        agentId: t.evalRuns.agentId,
+        status: t.evalRuns.status,
+        agentVersion: t.evalRuns.agentVersion,
+        snapshot: t.evalRuns.snapshot,
+      })
+      .from(t.evalRuns)
+      .innerJoin(t.agents, eq(t.agents.id, t.evalRuns.agentId))
+      .where(and(eq(t.evalRuns.id, runId), eq(t.evalRuns.workspaceId, workspaceId)));
+    if (!row) return undefined;
+    return {
+      agentId: row.agentId,
+      status: row.status,
+      agentVersion: row.agentVersion,
+      systemPrompt: row.snapshot.system_prompt,
+    };
+  }
+
   async getRunDetail(workspaceId: string, id: string): Promise<RunDetailRecord | undefined> {
     const run = await this.getRunRecord(workspaceId, id);
     if (!run) return undefined;

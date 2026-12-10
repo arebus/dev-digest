@@ -5,12 +5,14 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Modal, Button, Skeleton } from "@devdigest/ui";
-import { useEvalCompare, useEvalRun } from "@/lib/hooks/eval";
+import type { EvalPromoteResult } from "@devdigest/shared";
+import { ApiError } from "@/lib/api";
+import { useAgent } from "@/lib/hooks/agents";
+import { useEvalCompare, useEvalRun, usePromoteEvalRun } from "@/lib/hooks/eval";
 import { formatCost, formatPct } from "@/lib/eval-metrics";
-import { configRows, lineDiff, type DiffLine } from "./helpers";
-
-const COLORS: Record<DiffLine["type"], string> = { same: "transparent", add: "var(--ok-bg, #052e1c)", del: "var(--crit-bg, #2e0a0a)" };
-const PREFIX: Record<DiffLine["type"], string> = { same: "  ", add: "+ ", del: "- " };
+import { configRows, lineDiff, promoteButtons } from "./helpers";
+import { DiffView } from "./_components/DiffView";
+import { PromoteConfirm } from "./_components/PromoteConfirm";
 
 function Delta({ points, cost }: { points: number | null; cost?: boolean }) {
   const t = useTranslations("eval");
@@ -20,7 +22,25 @@ function Delta({ points, cost }: { points: number | null; cost?: boolean }) {
   return <span style={{ color: points === 0 ? "var(--text-muted)" : up === !!cost ? "var(--crit)" : "var(--ok)" }}>{points === 0 ? "=" : `${up ? "▲" : "▼"} ${text}`}</span>;
 }
 
-export function CompareModal({ a, b, onClose }: { a: string; b: string; onClose: () => void }) {
+export function CompareModal({
+  a,
+  b,
+  agentId,
+  running,
+  onClose,
+  onPromoted,
+}: {
+  /** Older run id. */
+  a: string;
+  /** Newer run id. */
+  b: string;
+  agentId: string;
+  /** An eval run of this agent is in progress. */
+  running: boolean;
+  onClose: () => void;
+  /** Called after a successful promote with the result and the promoted prompt; the parent closes the modal. */
+  onPromoted: (result: EvalPromoteResult, prompt: string) => void;
+}) {
   const t = useTranslations("eval");
   const cmp = useEvalCompare(a, b);
   const data = cmp.data;
@@ -29,26 +49,86 @@ export function CompareModal({ a, b, onClose }: { a: string; b: string; onClose:
   const runB = useEvalRun(b);
   const promptA = runA.data?.system_prompt;
   const promptB = runB.data?.system_prompt;
+  const agent = useAgent(agentId);
+  const promote = usePromoteEvalRun(agentId);
+  const [confirmRunId, setConfirmRunId] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
+
+  // The comparison may have been opened long after the agent was last loaded.
+  const { refetch: refetchAgent } = agent;
+  React.useEffect(() => {
+    void refetchAgent();
+  }, [refetchAgent]);
+
+  const buttons = promoteButtons({
+    older: runA.data,
+    newer: runB.data,
+    agent: agent.data,
+    agentLoading: agent.isLoading || agent.isFetching,
+    agentError: agent.isError,
+    runsLoading: runA.isLoading || runB.isLoading,
+    pending: promote.isPending,
+  });
+  const confirmRun = confirmRunId === a ? runA.data : confirmRunId === b ? runB.data : undefined;
+
+  const confirm = () => {
+    if (!confirmRun || !agent.data) return;
+    setError(null);
+    promote.mutate(
+      { runId: confirmRun.id, expected_agent_version: agent.data.version },
+      {
+        onSuccess: (result) => onPromoted(result, confirmRun.system_prompt),
+        onError: (e) => {
+          if (e instanceof ApiError && e.status === 409 && (e.code === "agent_changed" || e.code === "already_current")) {
+            setConfirmRunId(null);
+            setNotice(e.code === "agent_changed" ? t("compare.promote.agentChanged") : null);
+            void refetchAgent();
+          } else {
+            setError(e instanceof Error ? e.message : String(e));
+          }
+        },
+      },
+    );
+  };
+
   const diff = React.useMemo(
     () => (promptA != null && promptB != null ? lineDiff(promptA, promptB) : []),
     [promptA, promptB],
   );
 
   return (
+    <>
     <Modal
       width={860}
       title={data ? t("compare.title", { a: data.a.agent_version, b: data.b.agent_version }) : t("compare.titlePlain")}
       subtitle={t("compare.subtitle")}
       onClose={onClose}
       footer={
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <Button kind="ghost" onClick={onClose}>
             {t("compare.close")}
           </Button>
+          {buttons.map((btn) => (
+            <Button
+              key={btn.runId}
+              kind="primary"
+              disabled={btn.state !== "enabled"}
+              aria-busy={promote.isPending}
+              onClick={() => {
+                setError(null);
+                setNotice(null);
+                setConfirmRunId(btn.runId);
+              }}
+            >
+              {btn.state === "current" ? t("compare.promote.current") : t("compare.promote.button", { version: btn.version })}
+            </Button>
+          ))}
         </div>
       }
     >
       <div style={{ padding: 24, display: "grid", gap: 20 }}>
+        {notice && <div role="alert" style={{ fontSize: 13, color: "var(--crit)" }}>{notice}</div>}
         {cmp.isError ? (
           <div role="alert">{cmp.error instanceof Error ? cmp.error.message : String(cmp.error)}</div>
         ) : !data ? (
@@ -99,18 +179,23 @@ export function CompareModal({ a, b, onClose }: { a: string; b: string; onClose:
             </table>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>{t("compare.promptDiff")}</div>
-              <pre className="mono" style={{ margin: 0, padding: 10, maxHeight: 260, overflow: "auto", fontSize: 12, border: "1px solid var(--border)", borderRadius: 7 }}>
-                {diff.map((l, i) => (
-                  <div key={i} data-diff={l.type} style={{ background: COLORS[l.type], whiteSpace: "pre-wrap" }}>
-                    {PREFIX[l.type]}
-                    {l.text}
-                  </div>
-                ))}
-              </pre>
+              <DiffView lines={diff} />
             </div>
           </>
         )}
       </div>
     </Modal>
+      {confirmRun && agent.data && (
+        <PromoteConfirm
+          agent={agent.data}
+          run={confirmRun}
+          running={running}
+          pending={promote.isPending}
+          error={error}
+          onConfirm={confirm}
+          onCancel={() => setConfirmRunId(null)}
+        />
+      )}
+    </>
   );
 }

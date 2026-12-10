@@ -5,6 +5,7 @@ import type {
   EvalCasePreview,
   EvalCompare,
   EvalDashboard,
+  EvalPromoteResult,
   EvalExpectation,
   EvalRunAllResult,
   EvalRunDetail,
@@ -14,7 +15,7 @@ import type {
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import type { AgentsRepository } from '../agents/repository.js';
+import type { Container } from '../../platform/container.js';
 import { MAX_CASE_CHANGED_LINES } from './constants.js';
 import { buildCaseResults, buildPreviewDiff, countChangedLines, suggestCaseName, validateCase } from './helpers.js';
 import { caseDto, deltaPoints, runSummaryDto, trendPointDto } from './mappers.js';
@@ -23,13 +24,13 @@ import type { EvalRepository } from './repository.js';
 import type { FindingPreviewSource } from './types.js';
 
 type Logger = { error: (obj: unknown, msg?: string) => void };
-type AgentRow = NonNullable<Awaited<ReturnType<AgentsRepository['getById']>>>;
+type AgentRow = NonNullable<Awaited<ReturnType<Container['agentsRepo']['getById']>>>;
 
 /** Eval use cases: cases, frozen runs, comparison and dashboard. */
 export class EvalService {
   constructor(
     private repo: EvalRepository,
-    private agentsRepo: AgentsRepository,
+    private agentsRepo: Container['agentsRepo'],
     private executor: EvalRunExecutor,
     private clock: () => Date,
     private logger?: Logger,
@@ -319,6 +320,38 @@ export class EvalService {
     const res = await this.repo.cancelIfRunning(workspaceId, runId, this.clock());
     if (!res) throw new NotFoundError('Eval run not found');
     return { ok: true };
+  }
+
+  /** Restore a run's frozen system prompt onto its agent (prompt only). */
+  async promote(workspaceId: string, runId: string, expectedVersion: number): Promise<EvalPromoteResult> {
+    const run = await this.repo.getRunForPromote(workspaceId, runId);
+    if (!run) throw new NotFoundError('Eval run not found');
+    if (run.status !== 'succeeded' && run.status !== 'partial') {
+      throw new AppError('run_not_promotable', `A ${run.status} run cannot be promoted`, 422);
+    }
+    const res = await this.agentsRepo.updateSystemPromptIfVersion(
+      workspaceId,
+      run.agentId,
+      expectedVersion,
+      run.systemPrompt,
+    );
+    switch (res.kind) {
+      case 'not_found':
+        throw new NotFoundError('Agent not found');
+      case 'agent_changed':
+        throw new AppError('agent_changed', 'The agent was changed since the comparison was opened', 409, {
+          current_version: res.currentVersion,
+        });
+      case 'already_current':
+        throw new AppError('already_current', "The agent already has this run's system prompt", 409);
+      case 'updated':
+        return {
+          agent_id: run.agentId,
+          agent_version_before: res.before,
+          agent_version_after: res.after,
+          restored_from_version: run.agentVersion,
+        };
+    }
   }
 
   async getRun(workspaceId: string, runId: string): Promise<EvalRunDetail> {

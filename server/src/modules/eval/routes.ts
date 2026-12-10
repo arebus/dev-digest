@@ -5,6 +5,7 @@ import {
   EvalCasePatch,
   EvalCasePreviewQuery,
   EvalCompareQuery,
+  EvalPromoteBody,
   EvalRunListQuery,
   EvalRunStartInput,
 } from '@devdigest/shared';
@@ -27,9 +28,12 @@ import { EvalService } from './service.js';
  *   GET    /eval-runs/compare?a=&b=
  *   GET    /eval-runs/:id                    → polled by the client (no rate limit)
  *   POST   /eval-runs/:id/cancel
+ *   POST   /eval-runs/:id/promote           → restore the run's system prompt (rate-limited)
  *   GET    /eval/dashboard
  */
 const RUN_START_LIMIT = { rateLimit: { max: 5, timeWindow: '1 minute' } };
+
+const PROMOTE_LIMIT = { rateLimit: { max: 5, timeWindow: '1 minute' } };
 
 export default async function evalRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
@@ -119,6 +123,12 @@ export default async function evalRoutes(appBase: FastifyInstance) {
 
   app.post('/eval-runs/:id/cancel', { schema: { params: IdParams } }, async (req) =>
     service.cancel(await ws(req), req.params.id),
+  );
+
+  app.post(
+    '/eval-runs/:id/promote',
+    { schema: { params: IdParams, body: EvalPromoteBody }, config: PROMOTE_LIMIT },
+    async (req) => service.promote(await ws(req), req.params.id, req.body.expected_agent_version),
   );
 
   app.get('/eval/dashboard', async (req) => service.dashboard(await ws(req)));

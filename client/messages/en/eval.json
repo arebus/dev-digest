@@ -103,6 +103,33 @@
     "cost": "Cost",
     "datasetWarning": "Different case sets — metrics are not directly comparable",
     "promptDiff": "SYSTEM PROMPT DIFF",
+    "promote": {
+      "button": "Promote v{version}",
+      "current": "Current config",
+      "title": "Promote v{version}",
+      "subtitle": "{name} · v{from} → v{to}",
+      "diffHeading": "SYSTEM PROMPT: CURRENT → v{version}",
+      "note": "Only the system prompt is changed. Provider, model, strategy and skills stay as they are now.",
+      "configHeading": "CONFIGURATION DIFFERS",
+      "configRow": "{field} — run: {run} / current: {current}",
+      "configField": {
+        "provider": "Provider",
+        "model": "Model",
+        "strategy": "Strategy"
+      },
+      "measuredWith": "The eval results of v{version} were measured with the run's values.",
+      "running": "An eval run is in progress; it keeps using the previous version.",
+      "cancel": "Cancel",
+      "confirm": "Promote",
+      "busy": "Promoting…",
+      "agentChanged": "The agent was changed since you opened this comparison",
+      "toast": "{name} is now v{after} (restored from v{from})",
+      "docsNote": "docs/agent-prompts is not updated automatically",
+      "runEval": "Run eval",
+      "copyPrompt": "Copy prompt",
+      "copied": "Prompt copied",
+      "copyFailed": "Copying failed"
+    },
     "config": {
       "model": "Model",
       "agentVersion": "Agent version",
