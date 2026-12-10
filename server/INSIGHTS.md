@@ -38,6 +38,8 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-09 — Eval prompts copy the product-review wording on purpose so `modules/eval` never imports `modules/reviews`: when the review task line or skill-block format changes, update the eval copies too, or eval runs stop measuring the real prompt (`modules/eval/helpers.ts` · `evalTaskLine`, `formatFrozenSkills`).
 - 2026-12-09 — The review task line's guard "Never withhold or downgrade a security or correctness finding" overrides the agent's system prompt: in the sensitivity test, a style-only Security Reviewer prompt still reported 5 of 6 security cases as CRITICAL (recall 0.83, not near 0). A broken agent prompt therefore lowers security eval metrics much less than you would expect (`modules/eval/helpers.ts` · `evalTaskLine`).
 - 2026-12-09 — `checks.sh` `contracts-sync` compares changed hunks, so editing a line that already differed between the two `vendor/shared` copies (the `eval-ci.ts` import line) fails even when both edits are correct — the eval-pipeline run accepted this as old drift; aligning the line needs the old drift fixed first (`.claude/scripts/checks.sh`).
+- 2026-12-09 — Skill-link changes (`setSkills`) do not bump `agents.version` or write `agent_versions`, so a version snapshot's `skills` can lag the live links — matters for any future full-config restore; the prompt-only promote leaves links untouched (`modules/agents/repository.ts` · `setSkills`, `updateSystemPromptIfVersion`).
+- 2026-12-09 — The `agents` table has no `updatedAt` column, so `getById` rows carry no such key and `toMatchObject({...agent, updatedAt: expect.anything()})` fails (`test/agents-versions.it.test.ts`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -95,6 +97,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-09 — Eval pipeline (plan `specs/2026-12-09-eval-pipeline.plan.md`)
 - Added eval prompt-copy drift, contracts-sync on drifted lines, two-stage drizzle generate without TTY, onConflictDoNothing in transactions, jsonb mapWith; extended the real-keys entry.
+
+### 2026-12-09 — Eval promote run (plan `specs/2026-12-09-eval-promote-run.plan.md`)
+- Added the setSkills/version gap and the agents-no-updatedAt test trap. `.it` tests ran fine from the main shell even though the subagent sandbox could not reach Docker.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

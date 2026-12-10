@@ -29,6 +29,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 - 2026-11-26 — `ConfigTab` resets its form by remounting on `key={skill.version}`, not by a prop-sync effect (which wiped drafts when the card toggle refetched the list); name/description/type edits made elsewhere don't bump the version, so an open form won't follow them (`SkillPanel/_components/ConfigTab`).
 - 2026-11-27 — Severity sort weight lives only in `src/lib/severity.ts` and "a run finished" detection only in `src/lib/hooks/run-settled.ts` — reuse them instead of adding copies (`SEVERITY_RANK`, `useOnRunSettled`).
+- 2026-12-09 — A test nested at `_components/X/_components/Y/` needs one more `"../"` per nesting level to reach `messages/en/eval.json` (11 for `PromoteConfirm.test.tsx`) — count the levels instead of copying a sibling's path (`CompareModal/_components/PromoteConfirm`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -95,6 +96,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-09 — Eval pipeline UI (plan `specs/2026-12-09-eval-pipeline.plan.md`)
 - Added the FindingCard child-mock rule, the Recharts/jsdom limit and the missing `Circle` icon.
+
+### 2026-12-09 — Eval promote run (plan `specs/2026-12-09-eval-promote-run.plan.md`)
+- Added the nested messages-path depth note.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->
