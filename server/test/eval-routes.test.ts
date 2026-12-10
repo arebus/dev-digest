@@ -82,4 +82,42 @@ describe('eval routes: validation before handler logic', () => {
     expect(await status('POST', `/eval-runs/${UUID}/promote`, { expected_agent_version: 1.5 })).toBe(422);
     expect(await status('POST', `/eval-runs/${UUID}/promote`, { expected_agent_version: 1, system_prompt: 'x' })).toBe(422);
   });
+
+  it('rejects bad skill eval params and bodies with 422 before any handler logic', async () => {
+    // Non-uuid ids, trials out of range, a missing host and an empty files list fail at the edge.
+    expect(await status('GET', '/skills/nope/eval-cases')).toBe(422);
+    expect(await status('GET', '/skills/nope/eval-overview')).toBe(422);
+    expect(await status('POST', `/skills/${UUID}/eval-runs`, { host_agent_id: UUID, trials: 0 })).toBe(422);
+    expect(await status('POST', `/skills/${UUID}/eval-runs`, { host_agent_id: UUID, trials: 6 })).toBe(422);
+    expect(await status('POST', `/skills/${UUID}/eval-runs`, {})).toBe(422);
+    expect(await status('POST', `/skills/${UUID}/eval-cases/import`, { files: [] })).toBe(422);
+    expect(await status('POST', `/skills/${UUID}/eval-cases/import/preview`, { files: [{ name: '', content: '{}' }] })).toBe(422);
+  });
+
+  it('answers an import above 1 MB of content with a 422 naming the reason, not a 413', async () => {
+    // 1.2 MB is above the content cap but below the route bodyLimit, and is rejected before any DB read.
+    const res = await app.inject({
+      method: 'POST',
+      url: `/skills/${UUID}/eval-cases/import/preview`,
+      payload: { files: [{ name: 'big.json', content: ' '.repeat(1_200_000) }] },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.details).toMatchObject({ reason: 'too_large', file: 'big.json' });
+  });
+
+  it('rejects non-JSON import content with 422 invalid_json and unknown versions', async () => {
+    // Both reasons surface in the error details.
+    const bad = await app.inject({
+      method: 'POST',
+      url: `/skills/${UUID}/eval-cases/import`,
+      payload: { files: [{ name: 'a.json', content: '{oops' }] },
+    });
+    expect([bad.statusCode, bad.json().error.details.reason]).toEqual([422, 'invalid_json']);
+    const ver = await app.inject({
+      method: 'POST',
+      url: `/skills/${UUID}/eval-cases/import`,
+      payload: { files: [{ name: 'a.json', content: '{"schema_version":2}' }] },
+    });
+    expect([ver.statusCode, ver.json().error.details.reason]).toEqual([422, 'unknown_schema_version']);
+  });
 });

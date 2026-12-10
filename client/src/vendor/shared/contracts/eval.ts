@@ -65,7 +65,8 @@ export type EvalCaseLastResult = z.infer<typeof EvalCaseLastResult>;
 
 export const EvalCase = z.object({
   id: z.string().uuid(),
-  agent_id: z.string().uuid(),
+  agent_id: z.string().uuid().nullable(),
+  skill_id: z.string().uuid().nullable(),
   name: z.string(),
   status: EvalCaseStatus,
   input_diff: z.string(),
@@ -319,3 +320,89 @@ export const EvalPromoteResult = z.object({
   restored_from_version: z.number().int(),
 });
 export type EvalPromoteResult = z.infer<typeof EvalPromoteResult>;
+
+// ---- Skill evals: shared case files, import, runs ----
+export const EVAL_CASE_FILE_SCHEMA_VERSION = 1;
+export const EVAL_IMPORT_MAX_BYTES = 1_000_000;
+export const EVAL_IMPORT_MAX_CASES = 50;
+
+/** One case in a shared `*.case.json` file. Unknown keys are stripped. */
+export const EvalCaseFile = z.object({
+  schema_version: z.literal(1),
+  name: z.string().trim().min(1).max(120),
+  pr_meta: EvalPrMeta,
+  diff: z.string().min(1),
+  expectations: EvalExpectations,
+  notes: z.string().nullish(),
+  practices: z.array(z.string().min(1)).optional(),
+  threshold: z.number().min(0).max(1).optional(),
+});
+export type EvalCaseFile = z.infer<typeof EvalCaseFile>;
+
+export const SkillEvalImportBody = z.object({
+  files: z
+    .array(z.object({ name: z.string().min(1).max(255), content: z.string() }))
+    .min(1)
+    .max(50),
+  /** Case names to replace; ignored by preview. */
+  replace: z.array(z.string()).default([]),
+});
+export type SkillEvalImportBody = z.infer<typeof SkillEvalImportBody>;
+export type SkillEvalImportBodyInput = z.input<typeof SkillEvalImportBody>;
+
+export const SkillEvalImportItem = z.object({
+  file: z.string(),
+  index: z.number().int(),
+  name: z.string().nullable(),
+  status: z.enum(['new', 'same', 'changed', 'invalid']),
+  field: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+export type SkillEvalImportItem = z.infer<typeof SkillEvalImportItem>;
+
+export const SkillEvalImportPreview = z.object({ items: z.array(SkillEvalImportItem) });
+export type SkillEvalImportPreview = z.infer<typeof SkillEvalImportPreview>;
+
+export const SkillEvalImportResult = z.object({
+  saved: z.number().int(),
+  replaced: z.number().int(),
+  skipped: z.number().int(),
+  invalid: z.number().int(),
+  dataset_version: z.number().int(),
+});
+export type SkillEvalImportResult = z.infer<typeof SkillEvalImportResult>;
+
+/** Carried in the 422 error `details.reason` (+ `details.file`). */
+export const SkillEvalImportRejectReason = z.enum([
+  'invalid_json',
+  'unknown_schema_version',
+  'too_large',
+  'too_many_cases',
+]);
+export type SkillEvalImportRejectReason = z.infer<typeof SkillEvalImportRejectReason>;
+
+export const SkillEvalRunStartInput = z.object({
+  host_agent_id: z.string().uuid(),
+  trials: z.number().int().min(1).max(5).default(1),
+});
+export type SkillEvalRunStartInput = z.infer<typeof SkillEvalRunStartInput>;
+export type SkillEvalRunStartInputType = z.input<typeof SkillEvalRunStartInput>;
+
+/** `agent_*` fields are the frozen host. */
+export const SkillEvalRunSummary = EvalRunSummary.extend({
+  skill: EvalSkillRef,
+  host_deleted: z.boolean(),
+});
+export type SkillEvalRunSummary = z.infer<typeof SkillEvalRunSummary>;
+
+export const SkillEvalOverview = z.object({
+  skill_id: z.string().uuid(),
+  dataset_version: z.number().int(),
+  latest: SkillEvalRunSummary.nullable(),
+  previous: SkillEvalRunSummary.nullable(),
+  running: SkillEvalRunSummary.nullable(),
+  recent_runs: z.array(SkillEvalRunSummary).max(10),
+  linked_agent_ids: z.array(z.string().uuid()),
+  default_host_agent_id: z.string().uuid().nullable(),
+});
+export type SkillEvalOverview = z.infer<typeof SkillEvalOverview>;

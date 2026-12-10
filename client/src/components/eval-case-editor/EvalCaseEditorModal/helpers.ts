@@ -83,6 +83,13 @@ export function appendExpectation(text: string, item: EvalExpectation): string {
 }
 
 /** Editable starting point of the editor body. Everything the form does not edit is carried as-is. */
+/** Who owns the case being edited; `name` is shown in the modal subtitle. */
+export interface CaseOwner {
+  kind: "agent" | "skill";
+  id: string;
+  name: string;
+}
+
 export interface CaseDraft {
   name: string;
   input_diff: string;

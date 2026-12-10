@@ -10,12 +10,14 @@ import {
   doublePrecision,
   uniqueIndex,
   index,
+  check,
 } from 'drizzle-orm/pg-core';
 import type { EvalExpectation, EvalPrMeta } from '@devdigest/shared';
 import { now } from './_shared';
 import { workspaces } from './core';
 import { pullRequests } from './pulls';
 import { agents } from './agents';
+import { skills } from './skills';
 import { findings } from './reviews';
 
 // ============================================================ Eval / Conformance / Compose
@@ -30,9 +32,9 @@ export const evalCases = pgTable(
     ownerKind: text('owner_kind', { enum: ['skill', 'agent'] })
       .notNull()
       .default('agent'),
-    agentId: uuid('agent_id')
-      .notNull()
-      .references(() => agents.id, { onDelete: 'cascade' }),
+    /** Set for agent-owned cases only; `skillId` for skill-owned ones (see the CHECK below). */
+    agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id').references(() => skills.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     status: text('status', { enum: ['draft', 'confirmed'] })
       .notNull()
@@ -52,6 +54,12 @@ export const evalCases = pgTable(
     agentNameUq: uniqueIndex('eval_cases_agent_name_uq').on(t.agentId, t.name),
     sourceFindingUq: uniqueIndex('eval_cases_source_finding_uq').on(t.sourceFindingId),
     agentStatusIdx: index('eval_cases_agent_status_idx').on(t.agentId, t.status),
+    skillNameUq: uniqueIndex('eval_cases_skill_name_uq').on(t.skillId, t.name),
+    skillStatusIdx: index('eval_cases_skill_status_idx').on(t.skillId, t.status),
+    ownerCk: check(
+      'eval_cases_owner_ck',
+      sql`(${t.ownerKind} = 'agent' AND ${t.agentId} IS NOT NULL AND ${t.skillId} IS NULL) OR (${t.ownerKind} = 'skill' AND ${t.skillId} IS NOT NULL AND ${t.agentId} IS NULL)`,
+    ),
   }),
 );
 
@@ -60,6 +68,17 @@ export const evalDatasets = pgTable('eval_datasets', {
   agentId: uuid('agent_id')
     .primaryKey()
     .references(() => agents.id, { onDelete: 'cascade' }),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull().default(0),
+});
+
+/** Per-skill dataset version (same semantics as `eval_datasets`, keyed by skill). */
+export const evalSkillDatasets = pgTable('eval_skill_datasets', {
+  skillId: uuid('skill_id')
+    .primaryKey()
+    .references(() => skills.id, { onDelete: 'cascade' }),
   workspaceId: uuid('workspace_id')
     .notNull()
     .references(() => workspaces.id, { onDelete: 'cascade' }),
@@ -76,6 +95,8 @@ export interface EvalRunSnapshot {
     pr_meta: EvalPrMeta;
     expectations: EvalExpectation[];
   }[];
+  /** Skill runs only: the host agent as frozen at start. */
+  host?: { id: string; name: string; version: number };
 }
 
 export const evalRuns = pgTable(
@@ -85,9 +106,15 @@ export const evalRuns = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
-    agentId: uuid('agent_id')
+    ownerKind: text('owner_kind', { enum: ['agent', 'skill'] })
       .notNull()
-      .references(() => agents.id, { onDelete: 'cascade' }),
+      .default('agent'),
+    /** Agent runs only. */
+    agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+    /** Skill runs only. */
+    skillId: uuid('skill_id').references(() => skills.id, { onDelete: 'cascade' }),
+    /** Skill runs only; the live host, nulled when the agent is deleted (frozen copy is in `snapshot.host`). */
+    hostAgentId: uuid('host_agent_id').references(() => agents.id, { onDelete: 'set null' }),
     status: text('status', {
       enum: ['running', 'succeeded', 'partial', 'failed', 'cancelled'],
     }).notNull(),
@@ -120,6 +147,15 @@ export const evalRuns = pgTable(
       .where(sql`${t.status} = 'running'`),
     agentStartedIdx: index('eval_runs_agent_started_idx').on(t.agentId, t.startedAt.desc()),
     wsStartedIdx: index('eval_runs_ws_started_idx').on(t.workspaceId, t.startedAt.desc()),
+    oneRunningPerSkill: uniqueIndex('eval_runs_one_running_skill_uq')
+      .on(t.skillId)
+      .where(sql`${t.status} = 'running'`),
+    skillStartedIdx: index('eval_runs_skill_started_idx').on(t.skillId, t.startedAt.desc()),
+    hostAgentIdx: index('eval_runs_host_agent_idx').on(t.hostAgentId),
+    ownerCk: check(
+      'eval_runs_owner_ck',
+      sql`(${t.ownerKind} = 'agent' AND ${t.agentId} IS NOT NULL AND ${t.skillId} IS NULL AND ${t.hostAgentId} IS NULL) OR (${t.ownerKind} = 'skill' AND ${t.skillId} IS NOT NULL AND ${t.agentId} IS NULL)`,
+    ),
   }),
 );
 

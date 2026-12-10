@@ -8,19 +8,18 @@ import { Modal, Skeleton, Button } from "@devdigest/ui";
 import type { EvalCase } from "@devdigest/shared";
 import { useEvalCase, useEvalCasePreview } from "@/lib/hooks/eval";
 import { CaseEditorBody } from "./_components/CaseEditorBody";
-import { blankDraft, draftFromCase, draftFromPreview, toInlineError, type CaseDraft } from "./helpers";
+import { blankDraft, draftFromCase, draftFromPreview, toInlineError, type CaseDraft, type CaseOwner } from "./helpers";
 import { s } from "./styles";
 
 export function EvalCaseEditorModal({
-  agentId,
-  agentName,
+  owner,
   findingId,
   caseId,
   onClose,
   onSaved,
 }: {
-  agentId: string;
-  agentName: string;
+  /** Whose case this is: an agent or a skill. */
+  owner: CaseOwner;
   findingId?: string;
   caseId?: string;
   onClose: () => void;
@@ -65,8 +64,7 @@ export function EvalCaseEditorModal({
     <CaseEditorBody
       key={`${caseId ?? findingId ?? "new"}:${scope}`}
       draft={draft}
-      agentId={agentId}
-      agentName={agentName}
+      owner={owner}
       caseId={caseId}
       onClose={onClose}
       onSaved={onSaved}

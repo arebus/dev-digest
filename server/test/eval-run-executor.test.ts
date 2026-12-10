@@ -119,3 +119,32 @@ describe('EvalRunExecutor', () => {
     expect(store.finished?.costPartial).toBe(false);
   });
 });
+
+describe('EvalRunExecutor with a skill-run snapshot', () => {
+  it('reviews with the host prompt and exactly the one skill under test, in the untrusted slot with the guard', async () => {
+    const llm = new MockLLMProvider('openai', { structured: REVIEW });
+    const base = makeRun({}, 1);
+    const run = {
+      ...base,
+      snapshot: {
+        ...base.snapshot,
+        system_prompt: 'HOST PROMPT',
+        skills: [{ id: 's1', name: 'test-skill', description: 'sd', version: 2, body: 'SKILL UNDER TEST' }],
+        host: { id: 'a1', name: 'Host', version: 7 },
+      },
+    };
+    const store = new FakeStore(run);
+    await new EvalRunExecutor(store, async () => llm, () => FIXED).execute('run-1');
+    const calls = llm.calls.filter((c) => c.method === 'completeStructured');
+    const p = prompt(calls[0]!);
+    // Host prompt and the single skill are used; the diff sits in an untrusted block; the guard is present.
+    expect(p).toContain('HOST PROMPT');
+    expect(p).toContain('SKILL UNDER TEST');
+    expect(p.match(/### Skill:/g)).toHaveLength(1);
+    expect(p).toContain('<untrusted');
+    expect(p).toContain('stripeKey');
+    expect(p).toContain(JSON.stringify(INJECTION_GUARD).slice(1, 60));
+    // The run finishes like an agent run.
+    expect(store.finished).toMatchObject({ status: 'succeeded' });
+  });
+});

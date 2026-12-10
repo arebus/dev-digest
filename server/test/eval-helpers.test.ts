@@ -5,6 +5,7 @@ import {
   buildCaseResults,
   buildPreviewDiff,
   countChangedLines,
+  defaultHostAgentId,
   evalTaskLine,
   formatFrozenSkills,
   suggestCaseName,
@@ -111,5 +112,28 @@ describe('buildCaseResults', () => {
     );
     expect(res).toHaveLength(1);
     expect(res[0]).toMatchObject({ case_id: 'c1', status: 'failed', trials_passed: 1, trials_total: 2, expected_count: 1 });
+  });
+});
+
+describe('defaultHostAgentId', () => {
+  const agents = [
+    { id: 'z', name: 'Zeta' },
+    { id: 'a', name: 'Alpha' },
+    { id: 'm', name: 'Mid' },
+  ];
+
+  it('picks the first linked agent alphabetically', () => {
+    // Mid and Zeta are linked; Mid sorts first.
+    expect(defaultHostAgentId(agents, new Set(['z', 'm']))).toBe('m');
+  });
+
+  it('falls back to the first agent alphabetically when none is linked', () => {
+    // No links: Alpha wins.
+    expect(defaultHostAgentId(agents, new Set())).toBe('a');
+  });
+
+  it('returns null without agents', () => {
+    // Nothing to host the run.
+    expect(defaultHostAgentId([], new Set())).toBeNull();
   });
 });

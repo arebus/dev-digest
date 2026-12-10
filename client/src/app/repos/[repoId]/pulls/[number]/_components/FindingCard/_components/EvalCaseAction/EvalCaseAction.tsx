@@ -48,8 +48,7 @@ export function EvalCaseAction({ finding, prId }: { finding: FindingRecord; prId
       </Button>
       {open && agent && (
         <EvalCaseEditorModal
-          agentId={agent.id}
-          agentName={agent.name}
+          owner={{ kind: "agent", id: agent.id, name: agent.name }}
           findingId={finding.id}
           onClose={() => setOpen(false)}
         />

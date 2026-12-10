@@ -4,8 +4,9 @@ import type {
   EvalCaseLastResult,
   EvalRunSummary,
   EvalTrendPoint,
+  SkillEvalRunSummary,
 } from '@devdigest/shared';
-import type { CaseLastResult, EvalCaseRecord, RunRecord } from './types.js';
+import type { CaseLastResult, EvalCaseRecord, RunRecord, SkillRunRecord } from './types.js';
 
 export function lastResultDto(r: CaseLastResult | undefined): EvalCaseLastResult | null {
   return r
@@ -24,6 +25,7 @@ export function caseDto(c: EvalCaseRecord, last: CaseLastResult | undefined): Ev
   return {
     id: c.id,
     agent_id: c.agentId,
+    skill_id: c.skillId,
     name: c.name,
     status: c.status,
     input_diff: c.inputDiff,
@@ -61,6 +63,10 @@ export function runSummaryDto(r: RunRecord): EvalRunSummary {
     cost_usd: r.costUsd,
     cost_partial: r.costPartial,
   };
+}
+
+export function skillRunSummaryDto(r: SkillRunRecord): SkillEvalRunSummary {
+  return { ...runSummaryDto(r), skill: r.skill, host_deleted: r.hostDeleted };
 }
 
 export function trendPointDto(r: RunRecord): EvalTrendPoint {

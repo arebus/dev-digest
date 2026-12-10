@@ -39,7 +39,7 @@ export function AgentEvalDetail({ agentId }: { agentId: string }) {
 
   const agents = useAgents();
   const runs = useEvalRuns(agentId, since, cursor);
-  const cases = useEvalCases(agentId);
+  const cases = useEvalCases({ kind: "agent", id: agentId });
   const start = useStartEvalRun(agentId);
   const cancel = useCancelEvalRun();
 

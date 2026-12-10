@@ -21,7 +21,7 @@ import { finishedRuns, metricSeries } from "@/lib/eval-metrics";
 import { notify } from "@/lib/toast";
 import { MetricTiles, RunConfirmModal } from "@/components/eval-metrics";
 import { EvalCaseEditorModal } from "@/components/eval-case-editor";
-import { EvalCaseRow } from "./_components/EvalCaseRow";
+import { EvalCaseRow } from "@/components/eval-case-row";
 import { passingCount } from "./helpers";
 import { s } from "./styles";
 
@@ -34,7 +34,7 @@ export function EvalsTab({ agent }: { agent: Agent }) {
   const search = useSearchParams();
   const caseParam = search.get("case");
 
-  const cases = useEvalCases(agent.id);
+  const cases = useEvalCases({ kind: "agent", id: agent.id });
   const runs = useEvalRuns(agent.id);
   const start = useStartEvalRun(agent.id);
   const cancel = useCancelEvalRun();
@@ -144,8 +144,7 @@ export function EvalsTab({ agent }: { agent: Agent }) {
 
       {editor && (
         <EvalCaseEditorModal
-          agentId={agent.id}
-          agentName={agent.name}
+          owner={{ kind: "agent", id: agent.id, name: agent.name }}
           caseId={editor.kind === "edit" ? editor.id : undefined}
           onClose={closeEditor}
         />

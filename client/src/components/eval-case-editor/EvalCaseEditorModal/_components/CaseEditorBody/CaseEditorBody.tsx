@@ -14,6 +14,7 @@ import {
   SKELETON,
   WHOLE_DIFF,
   type CaseDraft,
+  type CaseOwner,
   type InlineError,
 } from "../../helpers";
 import { s } from "../../styles";
@@ -22,16 +23,14 @@ type InputTab = "diff" | "files" | "prMeta";
 
 export function CaseEditorBody({
   draft,
-  agentId,
-  agentName,
+  owner,
   caseId,
   onClose,
   onSaved,
   onTrimToFile,
 }: {
   draft: CaseDraft;
-  agentId: string;
-  agentName: string;
+  owner: CaseOwner;
   caseId?: string;
   onClose: () => void;
   onSaved?: (c: EvalCase) => void;
@@ -39,7 +38,7 @@ export function CaseEditorBody({
   onTrimToFile?: () => void;
 }) {
   const t = useTranslations("eval");
-  const create = useCreateEvalCase(agentId);
+  const create = useCreateEvalCase(owner);
   const update = useUpdateEvalCase();
   const [name, setName] = React.useState(draft.name);
   const [tab, setTab] = React.useState<InputTab>("diff");
@@ -90,7 +89,7 @@ export function CaseEditorBody({
     <Modal
       width={980}
       title={caseId ? t("caseEditor.title", { name: draft.name }) : t("caseEditor.newTitle")}
-      subtitle={t("caseEditor.subtitle", { agent: agentName })}
+      subtitle={t("caseEditor.subtitle", { agent: owner.name })}
       onClose={onClose}
       footer={
         <div style={s.footer}>

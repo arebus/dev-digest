@@ -15,10 +15,12 @@ import type {
   FrozenRun,
   FrozenSkill,
   NewCaseRecord,
+  EvalOwner,
   NewRunRecord,
   ResultRecord,
   RunDetailRecord,
   RunRecord,
+  SkillRunRecord,
 } from './types.js';
 
 /** A Drizzle transaction handle; opaque to the service. */
@@ -31,6 +33,7 @@ function toCase(r: CaseRow): EvalCaseRecord {
   return {
     id: r.id,
     agentId: r.agentId,
+    skillId: r.skillId,
     name: r.name,
     status: r.status,
     inputDiff: r.inputDiff,
@@ -75,6 +78,17 @@ const runCols = {
   unlabelledFindings: t.evalRuns.unlabelledFindings,
   costUsd: t.evalRuns.costUsd,
   costPartial: t.evalRuns.costPartial,
+};
+/** Skill runs: host identity comes from the frozen snapshot, never from a live join. */
+const skillRunCols = {
+  ...runCols,
+  agentId: sql<string>`${t.evalRuns.snapshot}->'host'->>'id'`,
+  agentName: sql<string>`${t.evalRuns.snapshot}->'host'->>'name'`,
+  skillId: t.evalRuns.skillId,
+  hostDeleted: sql<boolean>`${t.evalRuns.hostAgentId} IS NULL`,
+  skill: sql<FrozenSkill>`${t.evalRuns.snapshot}->'skills'->0`.mapWith((v) =>
+    typeof v === 'string' ? JSON.parse(v) : v,
+  ),
 };
 type RunColsRow = RunRecord & {
   skills: FrozenSkill[];
@@ -124,6 +138,28 @@ function toRun(r: unknown): RunRecord {
     costUsd: x.costUsd,
     costPartial: x.costPartial,
   };
+}
+
+function toSkillRun(r: unknown): SkillRunRecord {
+  const x = r as { skillId: string; hostDeleted: boolean; skill: FrozenSkill };
+  return {
+    ...toRun(r),
+    skillId: x.skillId,
+    hostDeleted: x.hostDeleted,
+    skill: { id: x.skill.id, name: x.skill.name, version: x.skill.version },
+  };
+}
+
+function ownerWhere(owner: EvalOwner) {
+  return owner.kind === 'agent'
+    ? eq(t.evalRuns.agentId, owner.agentId)
+    : eq(t.evalRuns.skillId, owner.skillId);
+}
+
+function caseOwnerWhere(owner: EvalOwner) {
+  return owner.kind === 'agent'
+    ? eq(t.evalCases.agentId, owner.agentId)
+    : eq(t.evalCases.skillId, owner.skillId);
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -221,7 +257,9 @@ export class EvalRepository implements EvalRunStore {
       .insert(t.evalCases)
       .values({
         workspaceId: rec.workspaceId,
+        ownerKind: rec.skillId ? 'skill' : 'agent',
         agentId: rec.agentId,
+        skillId: rec.skillId,
         name: rec.name,
         status: rec.status,
         inputDiff: rec.inputDiff,
@@ -265,14 +303,23 @@ export class EvalRepository implements EvalRunStore {
     return rows.map(toCase);
   }
 
-  async confirmedCases(workspaceId: string, agentId: string, tx: Exec = this.db): Promise<EvalCaseRecord[]> {
+  async listSkillCases(workspaceId: string, skillId: string): Promise<EvalCaseRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(t.evalCases)
+      .where(and(eq(t.evalCases.workspaceId, workspaceId), eq(t.evalCases.skillId, skillId)))
+      .orderBy(asc(t.evalCases.name));
+    return rows.map(toCase);
+  }
+
+  async confirmedCases(workspaceId: string, owner: EvalOwner, tx: Exec = this.db): Promise<EvalCaseRecord[]> {
     const rows = await tx
       .select()
       .from(t.evalCases)
       .where(
         and(
           eq(t.evalCases.workspaceId, workspaceId),
-          eq(t.evalCases.agentId, agentId),
+          caseOwnerWhere(owner),
           eq(t.evalCases.status, 'confirmed'),
         ),
       )
@@ -284,9 +331,15 @@ export class EvalRepository implements EvalRunStore {
     const rows = await this.db
       .select({ agentId: t.evalCases.agentId, n: sql<number>`count(*)::int` })
       .from(t.evalCases)
-      .where(and(eq(t.evalCases.workspaceId, workspaceId), eq(t.evalCases.status, 'confirmed')))
+      .where(
+        and(
+          eq(t.evalCases.workspaceId, workspaceId),
+          eq(t.evalCases.ownerKind, 'agent'),
+          eq(t.evalCases.status, 'confirmed'),
+        ),
+      )
       .groupBy(t.evalCases.agentId);
-    return new Map(rows.map((r) => [r.agentId, r.n]));
+    return new Map(rows.flatMap((r) => (r.agentId ? [[r.agentId, r.n] as [string, number]] : [])));
   }
 
   async updateCase(
@@ -329,32 +382,50 @@ export class EvalRepository implements EvalRunStore {
   }
 
   /** Upsert +1 and return the new version. */
-  async bumpDatasetVersion(workspaceId: string, agentId: string, tx: Exec = this.db): Promise<number> {
+  async bumpDatasetVersion(workspaceId: string, owner: EvalOwner, tx: Exec = this.db): Promise<number> {
+    if (owner.kind === 'agent') {
+      const [row] = await tx
+        .insert(t.evalDatasets)
+        .values({ agentId: owner.agentId, workspaceId, version: 1 })
+        .onConflictDoUpdate({
+          target: t.evalDatasets.agentId,
+          set: { version: sql`${t.evalDatasets.version} + 1` },
+        })
+        .returning({ version: t.evalDatasets.version });
+      return row!.version;
+    }
     const [row] = await tx
-      .insert(t.evalDatasets)
-      .values({ agentId, workspaceId, version: 1 })
+      .insert(t.evalSkillDatasets)
+      .values({ skillId: owner.skillId, workspaceId, version: 1 })
       .onConflictDoUpdate({
-        target: t.evalDatasets.agentId,
-        set: { version: sql`${t.evalDatasets.version} + 1` },
+        target: t.evalSkillDatasets.skillId,
+        set: { version: sql`${t.evalSkillDatasets.version} + 1` },
       })
-      .returning({ version: t.evalDatasets.version });
+      .returning({ version: t.evalSkillDatasets.version });
     return row!.version;
   }
 
-  async datasetVersion(agentId: string, tx: Exec = this.db): Promise<number> {
+  async datasetVersion(owner: EvalOwner, tx: Exec = this.db): Promise<number> {
+    if (owner.kind === 'agent') {
+      const [row] = await tx
+        .select({ version: t.evalDatasets.version })
+        .from(t.evalDatasets)
+        .where(eq(t.evalDatasets.agentId, owner.agentId));
+      return row?.version ?? 0;
+    }
     const [row] = await tx
-      .select({ version: t.evalDatasets.version })
-      .from(t.evalDatasets)
-      .where(eq(t.evalDatasets.agentId, agentId));
+      .select({ version: t.evalSkillDatasets.version })
+      .from(t.evalSkillDatasets)
+      .where(eq(t.evalSkillDatasets.skillId, owner.skillId));
     return row?.version ?? 0;
   }
 
-  /** Result of each case in the agent's latest finished run. */
-  async lastResults(agentId: string): Promise<Map<string, CaseLastResult>> {
+  /** Result of each case in the owner's latest finished run. */
+  async lastResults(owner: EvalOwner): Promise<Map<string, CaseLastResult>> {
     const [run] = await this.db
       .select({ id: t.evalRuns.id, snapshot: t.evalRuns.snapshot })
       .from(t.evalRuns)
-      .where(and(eq(t.evalRuns.agentId, agentId), inArray(t.evalRuns.status, [...FINISHED])))
+      .where(and(ownerWhere(owner), inArray(t.evalRuns.status, [...FINISHED])))
       .orderBy(desc(t.evalRuns.startedAt))
       .limit(1);
     const out = new Map<string, CaseLastResult>();
@@ -385,7 +456,10 @@ export class EvalRepository implements EvalRunStore {
       .insert(t.evalRuns)
       .values({
         workspaceId: rec.workspaceId,
-        agentId: rec.agentId,
+        ownerKind: rec.owner.kind,
+        agentId: rec.owner.kind === 'agent' ? rec.owner.agentId : null,
+        skillId: rec.owner.kind === 'skill' ? rec.owner.skillId : null,
+        hostAgentId: rec.owner.kind === 'skill' ? (rec.hostAgentId ?? null) : null,
         status: 'running',
         trials: rec.trials,
         datasetVersion: rec.datasetVersion,
@@ -400,17 +474,22 @@ export class EvalRepository implements EvalRunStore {
       .onConflictDoNothing()
       .returning({ id: t.evalRuns.id });
     if (row) return row.id;
-    const running = await this.runningRunId(rec.agentId, tx);
-    throw new AppError('eval_run_in_progress', 'A run for this agent is already running', 409, {
-      run_id: running,
-    });
+    const running = await this.runningRunId(rec.owner, tx);
+    throw new AppError(
+      'eval_run_in_progress',
+      `A run for this ${rec.owner.kind} is already running`,
+      409,
+      {
+        run_id: running,
+      },
+    );
   }
 
-  async runningRunId(agentId: string, tx: Exec = this.db): Promise<string | null> {
+  async runningRunId(owner: EvalOwner, tx: Exec = this.db): Promise<string | null> {
     const [row] = await tx
       .select({ id: t.evalRuns.id })
       .from(t.evalRuns)
-      .where(and(eq(t.evalRuns.agentId, agentId), eq(t.evalRuns.status, 'running')));
+      .where(and(ownerWhere(owner), eq(t.evalRuns.status, 'running')));
     return row?.id ?? null;
   }
 
@@ -423,6 +502,121 @@ export class EvalRepository implements EvalRunStore {
     return row ? toRun(row) : undefined;
   }
 
+  /** A skill run by id (workspace-scoped); agent runs are not returned. */
+  async getSkillRunRecord(workspaceId: string, id: string): Promise<SkillRunRecord | undefined> {
+    const [row] = await this.db
+      .select(skillRunCols)
+      .from(t.evalRuns)
+      .where(
+        and(
+          eq(t.evalRuns.id, id),
+          eq(t.evalRuns.workspaceId, workspaceId),
+          eq(t.evalRuns.ownerKind, 'skill'),
+        ),
+      );
+    return row ? toSkillRun(row) : undefined;
+  }
+
+  /** Newest runs of a skill (any status). */
+  async skillRuns(workspaceId: string, skillId: string, limit: number): Promise<SkillRunRecord[]> {
+    const rows = await this.db
+      .select(skillRunCols)
+      .from(t.evalRuns)
+      .where(and(eq(t.evalRuns.workspaceId, workspaceId), eq(t.evalRuns.skillId, skillId)))
+      .orderBy(desc(t.evalRuns.startedAt), desc(t.evalRuns.id))
+      .limit(limit);
+    return rows.map(toSkillRun);
+  }
+
+  /** The two newest finished runs of a skill. */
+  async skillFinishedRuns(workspaceId: string, skillId: string, limit: number): Promise<SkillRunRecord[]> {
+    const rows = await this.db
+      .select(skillRunCols)
+      .from(t.evalRuns)
+      .where(
+        and(
+          eq(t.evalRuns.workspaceId, workspaceId),
+          eq(t.evalRuns.skillId, skillId),
+          inArray(t.evalRuns.status, [...FINISHED]),
+        ),
+      )
+      .orderBy(desc(t.evalRuns.startedAt), desc(t.evalRuns.id))
+      .limit(limit);
+    return rows.map(toSkillRun);
+  }
+
+  /** Agents of the workspace that have this skill linked. */
+  async linkedAgentIds(workspaceId: string, skillId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: t.agents.id })
+      .from(t.agentSkills)
+      .innerJoin(t.agents, eq(t.agents.id, t.agentSkills.agentId))
+      .where(and(eq(t.agentSkills.skillId, skillId), eq(t.agents.workspaceId, workspaceId)));
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * Import step of one transaction: insert `toInsert` (a name conflict counts as
+   * skipped), overwrite the cases named in `toReplace`.
+   */
+  async importCases(
+    tx: Tx,
+    workspaceId: string,
+    skillId: string,
+    toInsert: Omit<NewCaseRecord, 'workspaceId' | 'agentId' | 'skillId'>[],
+    toReplace: Omit<NewCaseRecord, 'workspaceId' | 'agentId' | 'skillId'>[],
+    at: Date,
+  ): Promise<{ saved: number; replaced: number; skipped: number }> {
+    let saved = 0;
+    let replaced = 0;
+    let skipped = 0;
+    for (const c of toInsert) {
+      const [row] = await tx
+        .insert(t.evalCases)
+        .values({
+          workspaceId,
+          ownerKind: 'skill',
+          agentId: null,
+          skillId,
+          name: c.name,
+          status: 'confirmed',
+          inputDiff: c.inputDiff,
+          inputFiles: c.inputFiles,
+          inputMeta: c.prMeta,
+          expectedOutput: c.expectations,
+          notes: c.notes,
+        })
+        .onConflictDoNothing()
+        .returning({ id: t.evalCases.id });
+      if (row) saved++;
+      else skipped++;
+    }
+    for (const c of toReplace) {
+      const rows = await tx
+        .update(t.evalCases)
+        .set({
+          inputDiff: c.inputDiff,
+          inputFiles: c.inputFiles,
+          inputMeta: c.prMeta,
+          expectedOutput: c.expectations,
+          notes: c.notes,
+          status: 'confirmed',
+          updatedAt: at,
+        })
+        .where(
+          and(
+            eq(t.evalCases.workspaceId, workspaceId),
+            eq(t.evalCases.skillId, skillId),
+            eq(t.evalCases.name, c.name),
+          ),
+        )
+        .returning({ id: t.evalCases.id });
+      if (rows.length > 0) replaced++;
+      else skipped++;
+    }
+    return { saved, replaced, skipped };
+  }
+
   /** Minimal run view for promote: workspace-scoped, agent must still exist. */
   async getRunForPromote(
     workspaceId: string,
@@ -430,7 +624,7 @@ export class EvalRepository implements EvalRunStore {
   ): Promise<{ agentId: string; status: RunRecord['status']; agentVersion: number; systemPrompt: string } | undefined> {
     const [row] = await this.db
       .select({
-        agentId: t.evalRuns.agentId,
+        agentId: t.agents.id,
         status: t.evalRuns.status,
         agentVersion: t.evalRuns.agentVersion,
         snapshot: t.evalRuns.snapshot,
@@ -448,7 +642,7 @@ export class EvalRepository implements EvalRunStore {
   }
 
   async getRunDetail(workspaceId: string, id: string): Promise<RunDetailRecord | undefined> {
-    const run = await this.getRunRecord(workspaceId, id);
+    const run = (await this.getRunRecord(workspaceId, id)) ?? (await this.getSkillRunRecord(workspaceId, id));
     if (!run) return undefined;
     const [snap] = await this.db
       .select({ snapshot: t.evalRuns.snapshot })
@@ -551,7 +745,13 @@ export class EvalRepository implements EvalRunStore {
     const runningRows = await this.db
       .select({ id: t.evalRuns.id, agentId: t.evalRuns.agentId })
       .from(t.evalRuns)
-      .where(and(eq(t.evalRuns.workspaceId, workspaceId), eq(t.evalRuns.status, 'running')));
+      .where(
+        and(
+          eq(t.evalRuns.workspaceId, workspaceId),
+          eq(t.evalRuns.ownerKind, 'agent'),
+          eq(t.evalRuns.status, 'running'),
+        ),
+      );
     const recent = await this.db
       .select(runCols)
       .from(t.evalRuns)
@@ -562,7 +762,7 @@ export class EvalRepository implements EvalRunStore {
     return {
       latest,
       sparkline,
-      running: new Map(runningRows.map((r) => [r.agentId, r.id])),
+      running: new Map(runningRows.flatMap((r) => (r.agentId ? [[r.agentId, r.id] as [string, string]] : []))),
       recent: recent.map(toRun),
     };
   }

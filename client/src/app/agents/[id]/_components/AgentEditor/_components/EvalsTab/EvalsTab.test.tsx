@@ -41,6 +41,7 @@ const AGENT = { id: "ag1", name: "Security Reviewer" } as Agent;
 const kase = (id: string, over: Partial<EvalCase> = {}): EvalCase => ({
   id,
   agent_id: "ag1",
+  skill_id: null,
   name: `case-${id}`,
   status: "confirmed",
   input_diff: "d",

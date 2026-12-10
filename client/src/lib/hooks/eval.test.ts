@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { renderHook, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
-import { usePromoteEvalRun, useEvalRun, useEvalCases, runRefetchInterval, retryTransient, evalKeys } from "./eval";
+import { usePromoteEvalRun, useEvalRun, useEvalCases, useCreateEvalCase, useSkillEvalOverview, runRefetchInterval, retryTransient, evalKeys } from "./eval";
 import { ApiError } from "../api";
 
 afterEach(() => {
@@ -80,5 +80,31 @@ describe("eval hooks", () => {
     const keys = spy.mock.calls.map((c) => c[0]?.queryKey);
     // agent lists, the agent, its versions and all eval data are invalidated
     expect(keys).toEqual([["agents"], ["agent", "ag1"], ["agent-versions", "ag1"], ["eval"]]);
+  });
+
+  it("posts a skill owner's new case to the skill's eval-cases path", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => json({ id: "c1" }, 201));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useCreateEvalCase({ kind: "skill", id: "sk1" }), {
+      wrapper: wrapper(new QueryClient()),
+    });
+    await result.current.mutateAsync({} as never);
+    // skill owner → /skills/:id/eval-cases
+    expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/skills\/sk1\/eval-cases$/);
+  });
+
+  it("keeps the last overview and flags connectionLost when a poll fails", async () => {
+    const OVERVIEW = { skill_id: "sk1", running: null, recent_runs: [] };
+    const fetchMock = vi.fn().mockImplementationOnce(() => json(OVERVIEW)).mockImplementation(() => json({ error: { code: "x" } }, 400));
+    vi.stubGlobal("fetch", fetchMock);
+    const qc = new QueryClient();
+    const { result } = renderHook(() => useSkillEvalOverview("sk1"), { wrapper: wrapper(qc) });
+    await waitFor(() => expect(result.current.data).toBeTruthy());
+    // healthy so far
+    expect(result.current.connectionLost).toBe(false);
+    await qc.refetchQueries({ queryKey: evalKeys.skillOverview("sk1") });
+    await waitFor(() => expect(result.current.connectionLost).toBe(true));
+    // the previous overview is still there
+    expect(result.current.data).toEqual(OVERVIEW);
   });
 });

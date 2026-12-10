@@ -59,4 +59,23 @@ d('eval run-start rate limit (AC-63)', () => {
     expect(statuses.slice(0, 5)).toEqual([404, 404, 404, 404, 404]);
     expect(statuses[5]).toBe(429);
   });
+
+  it('answers 429 on the 6th skill run start and never limits the skill overview', async () => {
+    const statuses: number[] = [];
+    // Unknown skill ids: each start is a cheap 404 that still counts against the limit.
+    for (let i = 0; i < 6; i++) {
+      statuses.push(
+        (await app.inject({ method: 'POST', url: `/skills/${randomUUID()}/eval-runs`, payload: { host_agent_id: randomUUID() } })).statusCode,
+      );
+    }
+    // The first five reach the handler (404), the sixth is limited.
+    expect(statuses.slice(0, 5)).toEqual([404, 404, 404, 404, 404]);
+    expect(statuses[5]).toBe(429);
+    const polls: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      polls.push((await app.inject({ method: 'GET', url: `/skills/${randomUUID()}/eval-overview` })).statusCode);
+    }
+    // The polled overview is never limited.
+    expect(polls.every((s) => s === 404)).toBe(true);
+  });
 });

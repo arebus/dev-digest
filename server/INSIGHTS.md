@@ -40,6 +40,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-09 — `checks.sh` `contracts-sync` compares changed hunks, so editing a line that already differed between the two `vendor/shared` copies (the `eval-ci.ts` import line) fails even when both edits are correct — the eval-pipeline run accepted this as old drift; aligning the line needs the old drift fixed first (`.claude/scripts/checks.sh`).
 - 2026-12-09 — Skill-link changes (`setSkills`) do not bump `agents.version` or write `agent_versions`, so a version snapshot's `skills` can lag the live links — matters for any future full-config restore; the prompt-only promote leaves links untouched (`modules/agents/repository.ts` · `setSkills`, `updateSystemPromptIfVersion`).
 - 2026-12-09 — The `agents` table has no `updatedAt` column, so `getById` rows carry no such key and `toMatchObject({...agent, updatedAt: expect.anything()})` fails (`test/agents-versions.it.test.ts`).
+- 2026-12-10 — Skill eval runs live in `eval_runs` with `agent_id` NULL (`owner_kind='skill'`, host in `host_agent_id` + `snapshot->'host'`); agent views stay clean only because they `innerJoin(agents, eval_runs.agent_id)` — NEVER turn those into left joins (`modules/eval/repository.ts`).
 
 ## Tool & Library Notes
 <!-- Dependency / CLI quirks, versions. -->
@@ -55,6 +56,8 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-09 — `drizzle-kit generate` stops at an interactive create-or-rename prompt when tables or columns are both dropped and added, and the agent shell has no TTY — generate in two stages: remove the tables from the schema and generate, then restore them and generate again (two plain generated migrations, nothing hand-edited) (`db/migrations` 0013/0014).
 - 2026-12-09 — Inside a transaction, use `.onConflictDoNothing().returning()` and look up the existing row on `[]` instead of catching `23505`: a caught unique violation still aborts the Postgres transaction (`modules/eval/repository.ts`).
 - 2026-12-09 — A raw `sql\`col->'key'\`` select on a jsonb column comes back as a string from postgres-js — add `.mapWith(JSON.parse)` (`modules/eval/repository.ts` · frozen `skills`).
+- 2026-12-10 — `drizzle-kit generate` cannot change an existing table's primary key: it comments out `DROP CONSTRAINT` and the migration then fails with `column "agent_id" is in a primary key` — give the new owner its own table instead (`eval_skill_datasets`); always read generated SQL for `--` lines before `db:migrate`.
+- 2026-12-10 — `implementer-guard` blocks agents from deleting/reverting generated migrations and from Bash text containing history-changing git commands (even inside heredocs) — the orchestrator removes an untracked bad migration and `git checkout`s `_journal.json`; write docs mentioning git commands with the Write tool.
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -100,6 +103,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-09 — Eval promote run (plan `specs/2026-12-09-eval-promote-run.plan.md`)
 - Added the setSkills/version gap and the agents-no-updatedAt test trap. `.it` tests ran fine from the main shell even though the subagent sandbox could not reach Docker.
+
+### 2026-12-10 — sdd-run skill-evals
+- Skill evals run: owner model of eval tables, drizzle PK-change dead end, implementer-guard behaviour.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

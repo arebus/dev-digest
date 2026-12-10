@@ -53,6 +53,7 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 - 2026-12-09 — Adding a child that uses data hooks to the shared `FindingCard` breaks every parent suite that mocks `@/lib/hooks/*` partially (`FindingsPanel`, `DiffTab`, `InlineFinding`) — mock the child module in those suites (`vi.mock("…/EvalCaseAction")`) instead of widening each hook mock (`FindingCard/_components/EvalCaseAction`).
 - 2026-12-09 — Recharts `ResponsiveContainer` renders nothing under jsdom, so chart behaviour is only testable as pure helpers; keep row building and markers in `helpers.ts` (`app/eval/agents/[id]/…/TrendChart` · `trendRows`, `datasetChangeIndexes`). `vendor/ui` `LineChart` cannot show null gaps or custom markers, which is why TrendChart uses Recharts directly.
 - 2026-12-09 — `@devdigest/ui` has no `Circle` icon; use `Dot` (`vendor/ui/icons.tsx`).
+- 2026-12-10 — next-intl messages treat `{` as ICU syntax, so a placeholder like `{ "a": 1 }` in `client/messages/en/*.json` breaks formatting — use plain text (`skillEvals` paste placeholder).
 
 ## Recurring Errors & Fixes
 <!-- `exact error text` — cause — fix. -->
@@ -99,6 +100,9 @@ Entry: `YYYY-MM-DD — claim — why / what to do (`path` · `symbol`)`. No line
 
 ### 2026-12-09 — Eval promote run (plan `specs/2026-12-09-eval-promote-run.plan.md`)
 - Added the nested messages-path depth note.
+
+### 2026-12-10 — sdd-run skill-evals
+- Skill evals run: ICU `{` in message files.
 
 ## Open Questions
 <!-- - [ ] YYYY-MM-DD — question — look at: … -->

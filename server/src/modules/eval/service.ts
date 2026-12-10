@@ -17,7 +17,14 @@ import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { Container } from '../../platform/container.js';
 import { MAX_CASE_CHANGED_LINES } from './constants.js';
-import { buildCaseResults, buildPreviewDiff, countChangedLines, suggestCaseName, validateCase } from './helpers.js';
+import {
+  buildCaseResults,
+  buildPreviewDiff,
+  countChangedLines,
+  ownerOf,
+  suggestCaseName,
+  validateCase,
+} from './helpers.js';
 import { caseDto, deltaPoints, runSummaryDto, trendPointDto } from './mappers.js';
 import type { EvalRunExecutor } from './run-executor.js';
 import type { EvalRepository } from './repository.js';
@@ -144,6 +151,7 @@ export class EvalService {
         {
           workspaceId,
           agentId,
+          skillId: null,
           name: input.name,
           status,
           inputDiff: input.input_diff,
@@ -155,7 +163,7 @@ export class EvalService {
         },
         tx,
       );
-      if (status === 'confirmed') await this.repo.bumpDatasetVersion(workspaceId, agentId, tx);
+      if (status === 'confirmed') await this.repo.bumpDatasetVersion(workspaceId, { kind: 'agent', agentId }, tx);
       return created;
     });
     return caseDto(row, undefined);
@@ -165,7 +173,7 @@ export class EvalService {
     await this.requireAgent(workspaceId, agentId);
     const [cases, last] = await Promise.all([
       this.repo.listCases(workspaceId, agentId),
-      this.repo.lastResults(agentId),
+      this.repo.lastResults({ kind: 'agent', agentId }),
     ]);
     return cases.map((c) => caseDto(c, last.get(c.id)));
   }
@@ -173,7 +181,7 @@ export class EvalService {
   async getCase(workspaceId: string, id: string): Promise<EvalCase> {
     const c = await this.repo.getCase(workspaceId, id);
     if (!c) throw new NotFoundError('Eval case not found');
-    const last = await this.repo.lastResults(c.agentId);
+    const last = await this.repo.lastResults(ownerOf(c));
     return caseDto(c, last.get(c.id));
   }
 
@@ -211,10 +219,10 @@ export class EvalService {
         tx,
       );
       if (!updated) throw new NotFoundError('Eval case not found');
-      if (affectsDataset) await this.repo.bumpDatasetVersion(workspaceId, existing.agentId, tx);
+      if (affectsDataset) await this.repo.bumpDatasetVersion(workspaceId, ownerOf(existing), tx);
       return updated;
     });
-    const last = await this.repo.lastResults(row.agentId);
+    const last = await this.repo.lastResults(ownerOf(row));
     return caseDto(row, last.get(row.id));
   }
 
@@ -224,7 +232,7 @@ export class EvalService {
     await this.repo.withTx(async (tx) => {
       await this.repo.deleteCase(workspaceId, id, tx);
       if (existing.status === 'confirmed') {
-        await this.repo.bumpDatasetVersion(workspaceId, existing.agentId, tx);
+        await this.repo.bumpDatasetVersion(workspaceId, ownerOf(existing), tx);
       }
     });
     return { ok: true };
@@ -235,7 +243,7 @@ export class EvalService {
   /** Freeze the snapshot and insert the running row (one transaction). */
   private createRun(workspaceId: string, agent: AgentRow, trials: number): Promise<string> {
     return this.repo.withTx(async (tx) => {
-      const cases = await this.repo.confirmedCases(workspaceId, agent.id, tx);
+      const cases = await this.repo.confirmedCases(workspaceId, { kind: 'agent', agentId: agent.id }, tx);
       if (cases.length === 0) {
         throw new AppError('no_eval_cases', 'The agent has no confirmed eval cases', 422);
       }
@@ -253,9 +261,9 @@ export class EvalService {
       return this.repo.insertRun(
         {
           workspaceId,
-          agentId: agent.id,
+          owner: { kind: 'agent', agentId: agent.id },
           trials,
-          datasetVersion: await this.repo.datasetVersion(agent.id, tx),
+          datasetVersion: await this.repo.datasetVersion({ kind: 'agent', agentId: agent.id }, tx),
           agentVersion: agent.version,
           provider: agent.provider,
           model: agent.model,

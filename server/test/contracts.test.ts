@@ -18,6 +18,9 @@ import {
   EvalRunSummary,
   EvalExpectation,
   EvalRunStartInput,
+  EvalCase,
+  EvalCaseFile,
+  SkillEvalRunStartInput,
   EvalPromoteBody,
   EvalPromoteResult,
   MemoryItem,
@@ -394,5 +397,56 @@ describe('Eval promote contracts', () => {
         restored_from_version: 2,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('Skill eval contracts', () => {
+  const caseFile = {
+    schema_version: 1,
+    name: 'c',
+    pr_meta: { title: 't', description: null },
+    diff: 'diff --git a/a.ts b/a.ts',
+    expectations: [{ kind: 'must_not_flag', scope: 'whole_diff' }],
+  };
+
+  it('EvalCaseFile accepts object fields and strips unknown keys', () => {
+    // a well-formed file with optional fields parses and drops unknown keys
+    const r = EvalCaseFile.safeParse({ ...caseFile, practices: ['p'], threshold: 0.5, extra: 1 });
+    expect(r.success).toBe(true);
+    expect(r.success && 'extra' in r.data).toBe(false);
+  });
+
+  it('EvalCaseFile rejects schema_version 2', () => {
+    // an unknown schema version is rejected
+    expect(EvalCaseFile.safeParse({ ...caseFile, schema_version: 2 }).success).toBe(false);
+  });
+
+  it('SkillEvalRunStartInput bounds trials to 1..5', () => {
+    const host_agent_id = '11111111-1111-4111-8111-111111111111';
+    // trials 0 and 6 are rejected, default is 1
+    expect(SkillEvalRunStartInput.safeParse({ host_agent_id, trials: 0 }).success).toBe(false);
+    expect(SkillEvalRunStartInput.safeParse({ host_agent_id, trials: 6 }).success).toBe(false);
+    expect(SkillEvalRunStartInput.parse({ host_agent_id }).trials).toBe(1);
+  });
+
+  it('EvalCase accepts agent_id null for skill-owned cases', () => {
+    // a skill-owned case has agent_id null and a skill_id
+    const r = EvalCase.safeParse({
+      id: '11111111-1111-4111-8111-111111111111',
+      agent_id: null,
+      skill_id: '22222222-2222-4222-8222-222222222222',
+      name: 'n',
+      status: 'confirmed',
+      input_diff: 'd',
+      input_files: [],
+      pr_meta: { title: 't', description: null },
+      expectations: caseFile.expectations,
+      source_finding_id: null,
+      notes: null,
+      created_at: 'x',
+      updated_at: 'x',
+      last_result: null,
+    });
+    expect(r.success).toBe(true);
   });
 });

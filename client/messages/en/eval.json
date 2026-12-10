@@ -195,5 +195,59 @@
   "page": {
     "crumbSkillsLab": "Skills Lab",
     "crumbEvalDashboard": "Eval Dashboard"
+  },
+  "skillEvals": {
+    "metricsTitle": "EVAL METRICS",
+    "hostLabel": "Host agent",
+    "noAgentsHint": "Create an agent to host skill evals",
+    "importCases": "Import cases",
+    "exportCases": "Export cases",
+    "exportFailed": "Could not export the cases.",
+    "emptyTitle": "No eval cases yet",
+    "emptyBody": "Click \"+ New eval case\" to write a case by hand, or \"Import cases\" to load shared *.case.json files.",
+    "loadingTab": "Loading evals…",
+    "loadError": "Could not load the skill evals.",
+    "connectionLost": "Connection lost — retrying",
+    "recentRuns": "Recent runs",
+    "noRuns": "No runs yet",
+    "hostDeleted": "(deleted)",
+    "skillVersion": "skill v{version}",
+    "casesPassed": "{passed}/{total} cases",
+    "deleteBody": "Delete \"{name}\"? Past run results keep their own copy.",
+    "runStarted": "Eval run started.",
+    "import": {
+      "title": "Import eval cases",
+      "subtitle": "{skill} · upload *.case.json files or paste their JSON",
+      "files": "Case files",
+      "paste": "Or paste JSON",
+      "pastePlaceholder": "Paste the JSON of one case or an array of cases",
+      "preview": "Preview",
+      "previewing": "Checking…",
+      "confirm": "Import",
+      "importing": "Importing…",
+      "cancel": "Cancel",
+      "colStatus": "Status",
+      "colName": "Case",
+      "colFile": "File",
+      "colDetail": "Detail",
+      "colReplace": "Replace",
+      "replace": "Replace {name}",
+      "status": {
+        "new": "new",
+        "same": "same",
+        "changed": "changed",
+        "invalid": "invalid"
+      },
+      "fieldReason": "{field}: {reason}",
+      "nothingToImport": "Nothing to import: every case is the same or invalid.",
+      "result": "{saved} saved, {replaced} replaced, {skipped} skipped, {invalid} invalid",
+      "reject": {
+        "invalid_json": "{file} is not valid JSON.",
+        "unknown_schema_version": "{file} has an unknown schema version.",
+        "too_large": "The files are larger than 1 MB.",
+        "too_many_cases": "More than 50 cases in one import.",
+        "generic": "The import was rejected."
+      }
+    }
   }
 }

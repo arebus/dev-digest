@@ -35,11 +35,17 @@ export interface RunSnapshot {
   system_prompt: string;
   skills: FrozenSkill[];
   cases: FrozenCase[];
+  /** Skill runs only: the host agent as frozen at start. */
+  host?: { id: string; name: string; version: number };
 }
+
+/** Who owns a dataset / a case set / a run: one agent or one skill. */
+export type EvalOwner = { kind: 'agent'; agentId: string } | { kind: 'skill'; skillId: string };
 
 export interface EvalCaseRecord {
   id: string;
-  agentId: string;
+  agentId: string | null;
+  skillId: string | null;
   name: string;
   status: EvalCaseStatus;
   inputDiff: string;
@@ -54,7 +60,9 @@ export interface EvalCaseRecord {
 
 export interface NewCaseRecord {
   workspaceId: string;
-  agentId: string;
+  /** Exactly one of `agentId` / `skillId` is set. */
+  agentId: string | null;
+  skillId: string | null;
   name: string;
   status: EvalCaseStatus;
   inputDiff: string;
@@ -109,7 +117,9 @@ export interface FindingPreviewSource {
 
 export interface NewRunRecord {
   workspaceId: string;
-  agentId: string;
+  owner: EvalOwner;
+  /** Skill runs: the live host agent (frozen copy is in `snapshot.host`). */
+  hostAgentId?: string;
   trials: number;
   datasetVersion: number;
   agentVersion: number;
@@ -182,6 +192,16 @@ export interface RunRecord {
   metrics: EvalMetrics | null;
   costUsd: number | null;
   costPartial: boolean;
+}
+
+/**
+ * A skill run. `agentId`/`agentName`/`agentVersion` are the frozen host;
+ * `hostDeleted` is true once the live host agent is gone.
+ */
+export interface SkillRunRecord extends RunRecord {
+  skillId: string;
+  skill: EvalSkillRef;
+  hostDeleted: boolean;
 }
 
 export interface RunDetailRecord extends RunRecord {

@@ -3,7 +3,10 @@
  * parses the diff (`parseUnifiedDiff`) and passes the `UnifiedDiff` in.
  */
 import type { EvalExpectation, UnifiedDiff } from '@devdigest/shared';
+import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
+import { MAX_CASE_CHANGED_LINES } from './constants.js';
 import { normalizePath } from './scoring.js';
+import type { EvalOwner } from './types.js';
 
 export type CaseValidation = { ok: true } | { ok: false; field: string; message: string };
 
@@ -170,4 +173,42 @@ export function buildCaseResults(
     });
   }
   return out;
+}
+
+/**
+ * Default host agent of a skill run: the first agent linked to the skill
+ * (alphabetical), else the first agent alphabetically, else null.
+ */
+export function defaultHostAgentId(
+  agents: { id: string; name: string }[],
+  linkedIds: Set<string>,
+): string | null {
+  const sorted = [...agents].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return (sorted.find((a) => linkedIds.has(a.id)) ?? sorted[0])?.id ?? null;
+}
+
+/** Owner of a stored case (exactly one of the two ids is set by the DB CHECK). */
+export function ownerOf(c: { agentId: string | null; skillId: string | null }): EvalOwner {
+  return c.skillId ? { kind: 'skill', skillId: c.skillId } : { kind: 'agent', agentId: c.agentId! };
+}
+
+/** Outcome of checking a case's diff + expectations; `files` = paths changed by the diff. */
+export type CaseCheck =
+  | { ok: true; files: string[] }
+  | { ok: false; code: 'invalid_case' | 'case_diff_too_large'; field: string; message: string };
+
+/** Parse the diff, validate expectations against it and apply the changed-line cap. */
+export function inspectCase(diff: string, expectations: EvalExpectation[]): CaseCheck {
+  const parsed = parseUnifiedDiff(diff);
+  const v = validateCase({ input_diff: diff, expectations }, parsed);
+  if (!v.ok) return { ok: false, code: 'invalid_case', field: v.field, message: v.message };
+  if (countChangedLines(parsed) > MAX_CASE_CHANGED_LINES) {
+    return {
+      ok: false,
+      code: 'case_diff_too_large',
+      field: 'input_diff',
+      message: `The case diff exceeds ${MAX_CASE_CHANGED_LINES} changed lines`,
+    };
+  }
+  return { ok: true, files: parsed.files.map((f) => f.path) };
 }

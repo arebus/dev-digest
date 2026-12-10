@@ -1,3 +1,4 @@
+import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -8,6 +9,7 @@ import { ApiError } from "@/lib/api";
 const createAsync = vi.fn();
 let previewByScope: Record<string, { data?: EvalCasePreview; isError?: boolean; error?: unknown }> = {};
 const previewCalls: string[] = [];
+const createOwners: unknown[] = [];
 
 vi.mock("@/lib/hooks/eval", () => ({
   useEvalCasePreview: (_id: string, scope: string) => {
@@ -15,7 +17,10 @@ vi.mock("@/lib/hooks/eval", () => ({
     return previewByScope[scope] ?? {};
   },
   useEvalCase: () => ({}),
-  useCreateEvalCase: () => ({ mutateAsync: createAsync, isPending: false }),
+  useCreateEvalCase: (owner: unknown) => {
+    createOwners.push(owner);
+    return { mutateAsync: createAsync, isPending: false };
+  },
   useUpdateEvalCase: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
@@ -25,6 +30,7 @@ afterEach(() => {
   cleanup();
   createAsync.mockReset();
   previewCalls.length = 0;
+  createOwners.length = 0;
 });
 
 const PREVIEW: EvalCasePreview = {
@@ -41,11 +47,16 @@ const PREVIEW: EvalCasePreview = {
   too_large: false,
 };
 
-function open() {
+function open(props: Partial<React.ComponentProps<typeof EvalCaseEditorModal>> = {}) {
   const onClose = vi.fn();
   render(
     <NextIntlClientProvider locale="en" messages={{ eval: messages }}>
-      <EvalCaseEditorModal agentId="ag1" agentName="Security Reviewer" findingId="f1" onClose={onClose} />
+      <EvalCaseEditorModal
+        owner={{ kind: "agent", id: "ag1", name: "Security Reviewer" }}
+        findingId="f1"
+        onClose={onClose}
+        {...props}
+      />
     </NextIntlClientProvider>,
   );
   return onClose;
@@ -109,5 +120,14 @@ describe("EvalCaseEditorModal", () => {
     open();
     // draft notice for dismissed-finding cases
     expect(screen.getByRole("note")).toHaveTextContent("Draft");
+  });
+
+  it("hands a skill owner to the create hook and names the skill in the subtitle", () => {
+    previewByScope = {};
+    open({ owner: { kind: "skill", id: "sk1", name: "test-skill" }, findingId: undefined });
+    // the create hook is bound to the skill owner (so it posts to /skills/:id/eval-cases)
+    expect(createOwners[0]).toEqual({ kind: "skill", id: "sk1", name: "test-skill" });
+    // the subtitle shows the skill name
+    expect(screen.getByText(/test-skill · /)).toBeInTheDocument();
   });
 });

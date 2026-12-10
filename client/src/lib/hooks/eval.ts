@@ -20,6 +20,12 @@ import type {
   EvalRunStarted,
   EvalRunStartInputType,
   FindingEvalLinks,
+  EvalCaseFile,
+  SkillEvalImportBodyInput,
+  SkillEvalImportPreview,
+  SkillEvalImportResult,
+  SkillEvalOverview,
+  SkillEvalRunStartInputType,
 } from "@devdigest/shared";
 
 export const evalKeys = {
@@ -28,6 +34,8 @@ export const evalKeys = {
     ["eval", "preview", findingId, scope] as const,
   links: (prId: string | null | undefined) => ["eval", "links", prId] as const,
   cases: (agentId: string | null | undefined) => ["eval", "cases", agentId] as const,
+  skillCases: (skillId: string | null | undefined) => ["eval", "skill-cases", skillId] as const,
+  skillOverview: (skillId: string | null | undefined) => ["eval", "skill-overview", skillId] as const,
   case: (id: string | null | undefined) => ["eval", "case", id] as const,
   runs: (agentId: string | null | undefined, since?: string, cursor?: string) =>
     ["eval", "runs", agentId, since ?? null, cursor ?? null] as const,
@@ -69,11 +77,16 @@ export function useFindingEvalLinks(prId: string | null | undefined) {
 }
 
 // ---- Cases ----
-export function useEvalCases(agentId: string | null | undefined) {
+/** Whose cases: an agent's or a skill's. */
+export type EvalCaseOwner = { kind: "agent" | "skill"; id: string };
+
+const casesPath = (o: EvalCaseOwner) => `/${o.kind === "skill" ? "skills" : "agents"}/${o.id}/eval-cases`;
+
+export function useEvalCases(owner: EvalCaseOwner | null | undefined) {
   return useQuery({
-    queryKey: evalKeys.cases(agentId),
-    queryFn: () => api.get<EvalCase[]>(`/agents/${agentId}/eval-cases`),
-    enabled: !!agentId,
+    queryKey: owner?.kind === "skill" ? evalKeys.skillCases(owner.id) : evalKeys.cases(owner?.id),
+    queryFn: () => api.get<EvalCase[]>(casesPath(owner!)),
+    enabled: !!owner?.id,
   });
 }
 
@@ -85,10 +98,10 @@ export function useEvalCase(id: string | null | undefined) {
   });
 }
 
-export function useCreateEvalCase(agentId: string) {
+export function useCreateEvalCase(owner: EvalCaseOwner) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: EvalCaseInput) => api.post<EvalCase>(`/agents/${agentId}/eval-cases`, input),
+    mutationFn: (input: EvalCaseInput) => api.post<EvalCase>(casesPath(owner), input),
     onSuccess: () => qc.invalidateQueries({ queryKey: evalKeys.all }),
   });
 }
@@ -116,6 +129,53 @@ export function useStartEvalRun(agentId: string) {
   return useMutation({
     mutationFn: (input: EvalRunStartInputType) => api.post<EvalRunStarted>(`/agents/${agentId}/eval-runs`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: evalKeys.all }),
+  });
+}
+
+// ---- Skill evals ----
+/** One request for everything the skill Evals tab shows. Polls while a run is running; keeps the
+    last data when a poll fails and reports `connectionLost`. */
+export function useSkillEvalOverview(skillId: string | null | undefined) {
+  const q = useQuery({
+    queryKey: evalKeys.skillOverview(skillId),
+    queryFn: () => api.get<SkillEvalOverview>(`/skills/${skillId}/eval-overview`),
+    enabled: !!skillId,
+    retry: retryTransient,
+    refetchInterval: (query) => (query.state.data?.running ? RUN_POLL_MS : false),
+  });
+  return { ...q, connectionLost: q.isError && q.data !== undefined };
+}
+
+export function useStartSkillEvalRun(skillId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SkillEvalRunStartInputType) =>
+      api.post<EvalRunStarted>(`/skills/${skillId}/eval-runs`, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: evalKeys.all }),
+  });
+}
+
+/** Nothing is persisted by a preview. */
+export function usePreviewSkillCaseImport(skillId: string) {
+  return useMutation({
+    mutationFn: (body: SkillEvalImportBodyInput) =>
+      api.post<SkillEvalImportPreview>(`/skills/${skillId}/eval-cases/import/preview`, body),
+  });
+}
+
+export function useImportSkillCases(skillId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SkillEvalImportBodyInput) =>
+      api.post<SkillEvalImportResult>(`/skills/${skillId}/eval-cases/import`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: evalKeys.all }),
+  });
+}
+
+/** Fetched on demand (the click on "Export cases"), never cached. */
+export function useExportSkillCases(skillId: string) {
+  return useMutation({
+    mutationFn: () => api.get<EvalCaseFile[]>(`/skills/${skillId}/eval-cases/export`),
   });
 }
 

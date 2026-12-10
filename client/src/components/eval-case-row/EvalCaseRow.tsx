@@ -1,4 +1,4 @@
-/* EvalCaseRow — one eval case: status icon, name, expected-vs-found, tag, Draft/Confirm, Edit, Delete. */
+/* EvalCaseRow — one eval case: status icon, name, expected-vs-found, tag, Draft/Confirm (agent cases only), Edit, Delete. */
 "use client";
 
 import React from "react";
@@ -19,7 +19,8 @@ export function EvalCaseRow({
   c: EvalCase;
   onEdit: () => void;
   onDelete: () => void;
-  onConfirm: () => void;
+  /** Omit for owners without drafts (skills). */
+  onConfirm?: () => void;
   confirming?: boolean;
 }) {
   const t = useTranslations("eval");
@@ -37,7 +38,7 @@ export function EvalCaseRow({
         {lr ? t("evalsTab.expectedGot", { expected: lr.expected_count, found: lr.found_count }) : t("caseStatus.neverRun")}
       </span>
       {tag && <Badge mono>{tag}</Badge>}
-      {c.status === "draft" && (
+      {c.status === "draft" && onConfirm && (
         <>
           <Badge color="var(--warn, var(--text-secondary))">{t("caseStatus.draft")}</Badge>
           <Button size="sm" kind="secondary" loading={confirming} onClick={onConfirm}>
